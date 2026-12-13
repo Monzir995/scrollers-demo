@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Scrollers — Digital Wellbeing</title>
+<meta name="description" content="An interactive prototype of a digital-wellbeing app: five screens, one consistent dataset, light and dark themes." />
+<meta name="theme-color" content="#0B0F0D" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Scrollers — Digital Wellbeing" />
+<meta property="og:description" content="Interactive UI prototype. Five screens, light and dark themes, no backend." />
+<meta property="og:image" content="og-card.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Scrollers — Digital Wellbeing" />
+<meta name="twitter:description" content="Interactive UI prototype. Five screens, light and dark themes, no backend." />
+<meta name="twitter:image" content="og-card.png" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<script>
+  /* apply the stored theme before first paint — no flash */
+  try {
+    var saved = localStorage.getItem("scrollers-theme");
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch colour theme">
+  <i data-lucide="sun" class="tt-sun"></i>
+  <i data-lucide="moon" class="tt-moon"></i>
+  <span class="tt-to-light">Light</span>
+  <span class="tt-to-dark">Dark</span>
+</button>
+
+<div class="stage" id="stage">
+  <div class="device" id="device">
+    <div class="phone">
+
+      <div class="statusbar" aria-hidden="true">
+        <span class="sb-time">21:42</span>
+        <span class="sb-icons">
+          <i data-lucide="signal"></i>
+          <i data-lucide="wifi"></i>
+          <i data-lucide="battery-full"></i>
+        </span>
+      </div>
+
+      <main class="scroll" id="scroll">
+
+        <!-- ══════════ DASHBOARD ══════════ -->
+        <section class="screen is-active" id="screen-dashboard" aria-label="Dashboard">
+          <header class="head">
+            <div>
+              <p class="eyebrow">Wednesday, 10 December</p>
+              <h1>Good evening, Morse</h1>
+            </div>
+            <button class="avatar-btn" data-jump="profile" aria-label="Open profile">
+              <span>M</span>
+            </button>
+          </header>
+
+          <section class="hero">
+            <div class="hero-top">
+              <span class="eyebrow">Digital wellbeing risk</span>
+              <button class="ghost" aria-label="How the score works" data-toast="A weighted index of 12 behaviours. Higher means more strain, not a diagnosis.">
+                <i data-lucide="info"></i>
+              </button>
+            </div>
+
+            <div class="score-line">
+              <div class="score"><span id="score-num">62</span><span class="den">/100</span></div>
+              <div class="score-tags">
+                <span class="tag risk">G3 · Elevated</span>
+                <span class="delta"><i data-lucide="arrow-up-right"></i>6 this week</span>
+              </div>
+            </div>
+
+            <div class="ruler" aria-hidden="true">
+              <div class="ruler-track">
+                <span class="rc g1"></span><span class="rc g2"></span><span class="rc g3"></span><span class="rc g4"></span>
+                <span class="ruler-dot" style="left:62%"></span>
+              </div>
+              <div class="ruler-labels"><span>G1</span><span>G2</span><span>G3</span><span>G4</span></div>
+            </div>
+
+            <p class="hero-note">Night use drives it: 38% of your time lands after 22:00, and late unlocks rose 18%.</p>
+            <div class="spark" id="spark"></div>
+          </section>
+
+          <section class="block">
+            <div class="block-head">
+              <h2>Why this score</h2>
+              <button class="link" data-jump="analytics">Analytics <i data-lucide="chevron-right"></i></button>
+            </div>
+            <div class="dims" id="dims"></div>
+          </section>
+
+          <div class="split">
+            <article class="panel">
+              <span class="eyebrow">Profile</span>
+              <p class="panel-title">Night-Time Browser</p>
+              <p class="panel-sub">78% match</p>
+              <div class="mini-bar"><span style="width:78%"></span></div>
+            </article>
+            <article class="panel">
+              <span class="eyebrow">Next week</span>
+              <p class="panel-title">Likely to worsen</p>
+              <p class="panel-sub">68% chance</p>
+              <div class="mini-bar amber"><span style="width:68%"></span></div>
+            </article>
+          </div>
+
+          <section class="stats">
+            <div class="stat"><span class="v">5h 42m</span><span class="k">Screen time</span></div>
+            <div class="stat"><span class="v">38%</span><span class="k">Night use</span></div>
+            <div class="stat"><span class="v">118</span><span class="k">Unlocks</span></div>
+            <div class="stat"><span class="v">4<em>d</em></span><span class="k">Streak</span></div>
+          </section>
+        </section>
+
+        <!-- ══════════ ANALYTICS ══════════ -->
+        <section class="screen" id="screen-analytics" aria-label="Analytics">
+          <header class="head">
+            <div>
+              <p class="eyebrow">Patterns</p>
+              <h1>Analytics</h1>
+            </div>
+          </header>
+
+          <div class="tabs" role="tablist" aria-label="Analytics view">
+            <button class="tab-pill is-active" role="tab" aria-selected="true" data-panel="risk">Risk</button>
+            <button class="tab-pill" role="tab" aria-selected="false" data-panel="time">Time of day</button>
+            <button class="tab-pill" role="tab" aria-selected="false" data-panel="apps">Apps</button>
+          </div>
+
+          <div class="pane is-active" data-panel="risk">
+            <section class="block">
+              <div class="block-head">
+                <h2>Risk trend</h2>
+                <div class="legend">
+                  <span class="lg"><i class="dot"></i>Actual</span>
+                  <span class="lg"><i class="dot hollow"></i>Forecast</span>
+                </div>
+              </div>
+              <div class="chart" id="trend-chart"></div>
+              <p class="note">You moved into G3 in week 46 and stayed there. Timing is the only dimension still rising.</p>
+            </section>
+
+            <section class="block">
+              <div class="block-head"><h2>Last five weeks</h2></div>
+              <div class="weeklist" id="weeklist"></div>
+            </section>
+          </div>
+
+          <div class="pane" data-panel="time">
+            <section class="block">
+              <div class="block-head">
+                <h2>When you use your phone</h2>
+                <span class="pill">Today</span>
+              </div>
+              <div class="hourly" id="hourly"></div>
+              <div class="hourhint"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+              <p class="note">Peak <b>22:00–01:00</b>. 38% of today's use sits in the night window.</p>
+            </section>
+
+            <section class="stats">
+              <div class="stat"><span class="v">38%</span><span class="k">Night window</span></div>
+              <div class="stat"><span class="v">51m</span><span class="k">Longest session</span></div>
+              <div class="stat"><span class="v">14</span><span class="k">Sessions</span></div>
+            </section>
+
+            <section class="block">
+              <div class="block-head"><h2>Across the day</h2></div>
+              <div class="split-rows" id="day-split"></div>
+            </section>
+          </div>
+
+          <div class="pane" data-panel="apps">
+            <section class="block">
+              <div class="block-head">
+                <h2>App categories</h2>
+                <span class="pill">This week</span>
+              </div>
+              <div class="stack" id="week-stack"></div>
+              <div class="cats" id="week-cats"></div>
+              <p class="note">Social and video take 73% of the week. Today looks different — see <button class="inline" data-jump="apps">Apps</button>.</p>
+            </section>
+
+            <section class="block">
+              <div class="block-head"><h2>Where the week went</h2></div>
+              <div class="weekapps" id="week-apps"></div>
+            </section>
+          </div>
+
+          <section class="block mood">
+            <div class="block-head">
+              <h2>Mood check-in</h2>
+              <span class="pill">Optional</span>
+            </div>
+            <p class="mood-q">How is the day sitting with you?</p>
+            <div class="mood-scale" id="mood-scale" role="group" aria-label="Mood check-in">
+              <button data-mood="1" aria-label="Very low"><i data-lucide="angry"></i></button>
+              <button data-mood="2" aria-label="Low"><i data-lucide="frown"></i></button>
+              <button data-mood="3" aria-label="Neutral"><i data-lucide="meh"></i></button>
+              <button data-mood="4" aria-label="Good"><i data-lucide="smile"></i></button>
+              <button data-mood="5" aria-label="Very good"><i data-lucide="laugh"></i></button>
+            </div>
+            <p class="corr"><i data-lucide="activity"></i><span>Across 12 check-ins, calmer days track lower risk <b>r = −0.41</b>. Small sample — a hint, not a verdict.</span></p>
+          </section>
+        </section>
+
+        <!-- ══════════ APPS ══════════ -->
+        <section class="screen" id="screen-apps" aria-label="Apps">
+          <header class="head">
+            <div>
+              <p class="eyebrow">Today</p>
+              <h1>Apps</h1>
+            </div>
+          </header>
+
+          <section class="totals">
+            <div class="total-main">
+              <span class="eyebrow">Screen time</span>
+              <p class="total-val" id="apps-total">5h 42m</p>
+              <p class="sum-delta"><i data-lucide="arrow-up-right"></i>12m more than yesterday</p>
+            </div>
+            <div class="total-side">
+              <div><span class="v" id="apps-unlocks">118</span><span class="k">unlocks</span></div>
+              <div><span class="v" id="apps-night">38%</span><span class="k">at night</span></div>
+            </div>
+          </section>
+
+          <div class="chips" role="tablist" aria-label="Period">
+            <button class="chip is-active" role="tab" aria-selected="true" data-period="today">Today</button>
+            <button class="chip" role="tab" aria-selected="false" data-period="week">7 days</button>
+            <button class="chip" role="tab" aria-selected="false" data-period="month">30 days</button>
+          </div>
+
+          <section class="applist" id="applist"></section>
+
+          <section class="insight">
+            <i data-lucide="lightbulb"></i>
+            <div>
+              <p class="insight-title" id="insight-title">Two apps carry 55% of today</p>
+              <p class="insight-text" id="insight-text">Instagram and TikTok lift your Timing dimension the most, and most of that time lands after 22:00.</p>
+            </div>
+          </section>
+        </section>
+
+        <!-- ══════════ PLAN ══════════ -->
+        <section class="screen" id="screen-plan" aria-label="Plan">
+          <header class="head">
+            <div>
+              <p class="eyebrow">Adapted to Night-Time Browser · G3</p>
+              <h1>Week 49</h1>
+            </div>
+          </header>
+
+          <section class="progress">
+            <div class="ring">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
+                <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="50"></circle>
+              </svg>
+              <div class="ring-label"><strong id="plan-done">2</strong><span>of 3</span></div>
+            </div>
+            <div class="progress-copy">
+              <p class="prog-title">Almost there</p>
+              <p class="prog-sub">One goal left before Sunday's check-in. Small steps, no penalties.</p>
+              <span class="xp"><i data-lucide="sparkles"></i><span id="xp-count">+60 XP</span></span>
+            </div>
+          </section>
+
+          <section class="block">
+            <div class="block-head">
+              <h2>This week's goals</h2>
+              <span class="pill" id="goal-count">2 of 3</span>
+            </div>
+            <div class="goals" id="goals"></div>
+          </section>
+
+          <section class="block">
+            <div class="block-head">
+              <h2>Recommended</h2>
+              <span class="pill">Library</span>
+            </div>
+            <div class="recs" id="recs"></div>
+          </section>
+
+          <section class="block">
+            <div class="block-head"><h2>Achievements</h2><span class="pill">No penalties</span></div>
+            <div class="ach-row" id="achievements"></div>
+          </section>
+        </section>
+
+        <!-- ══════════ PROFILE ══════════ -->
+        <section class="screen" id="screen-profile" aria-label="Profile">
+          <header class="head">
+            <div>
+              <p class="eyebrow">You</p>
+              <h1>Profile</h1>
+            </div>
+          </header>
+
+          <section class="me">
+            <div class="me-avatar"><span>M</span></div>
+            <div class="me-copy">
+              <p class="me-name">Morse</p>
+              <p class="me-sub">Student · joined 3 weeks ago</p>
+              <div class="me-level">
+                <span class="tag lime"><i data-lucide="award"></i>Level 3</span>
+                <span class="me-xp">240 / 400 XP</span>
+              </div>
+              <div class="xp-track"><span style="width:60%"></span></div>
+            </div>
+          </section>
+
+          <section class="block">
+            <div class="block-head"><h2>Persona membership</h2><span class="pill">Soft</span></div>
+            <div class="personas" id="personas"></div>
+          </section>
+
+          <section class="block">
+            <div class="block-head"><h2>Data and tracking</h2></div>
+            <div class="rows" id="toggles"></div>
+          </section>
+
+          <section class="block">
+            <div class="block-head"><h2>Goals and reminders</h2></div>
+            <div class="rows">
+              <button class="row" data-toast="Difficulty is adaptive: steps shrink or grow with your progress.">
+                <span class="row-main"><i data-lucide="gauge"></i>Difficulty</span>
+                <span class="row-val">Adaptive <i data-lucide="chevron-right"></i></span>
+              </button>
+              <button class="row" data-toast="Check-in day is Sunday. You can move it later.">
+                <span class="row-main"><i data-lucide="calendar-days"></i>Check-in day</span>
+                <span class="row-val">Sunday <i data-lucide="chevron-right"></i></span>
+              </button>
+              <button class="row" data-toast="Export ready: scrollers-export-morse.json (mock).">
+                <span class="row-main"><i data-lucide="download"></i>Export my data</span>
+                <span class="row-val">JSON <i data-lucide="chevron-right"></i></span>
+              </button>
+            </div>
+          </section>
+
+          <p class="disclaimer">
+            <i data-lucide="shield-check"></i>
+            A self-awareness tool, not a diagnosis. Scores describe patterns, not a condition.
+          </p>
+        </section>
+
+      </main>
+
+      <nav class="tabbar" role="tablist" aria-label="Main navigation">
+        <button class="tab is-active" role="tab" aria-selected="true" data-screen="dashboard"><i data-lucide="house"></i><span>Dashboard</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="analytics"><i data-lucide="chart-line"></i><span>Analytics</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="apps"><i data-lucide="grid-2x2"></i><span>Apps</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="plan"><i data-lucide="list-checks"></i><span>Plan</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="profile"><i data-lucide="user-round"></i><span>Profile</span></button>
+      </nav>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="grabber" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/lucide.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
