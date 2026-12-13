@@ -1,0 +1,6 @@
+# keep the served bytes identical everywhere
+* text=auto eol=lf
+
+*.woff2 binary
+*.png binary
+*.ico binary
