@@ -376,7 +376,7 @@ function renderApps(period) {
       <span class="tile ${r.cls}">${r.key ? `<img src="${LOGOS[r.key]}" alt="${rowName(r)} logo">` : `<i data-lucide="${r.icon}"></i>`}</span>
       <div class="app-main">
         <div class="app-line"><span class="app-name">${rowName(r)}</span><span class="app-dur">${fmt(r.min)}</span></div>
-        <div class="app-sub"><span>${catName(r.cat)}</span><span class="sep"></span><span>${r.unlocks} ${unlocksLbl}</span></div>
+        <div class="app-sub"><span>${catName(r.cat)}</span><span class="sep"></span><span>${ar ? `فُتح ${r.unlocks} مرة` : `${r.unlocks} ${unlocksLbl}`}</span></div>
         <div class="app-bar"><span style="width:${(r.min / max) * 100}%"></span></div>
       </div>
       <span class="night-pill${r.night >= 30 ? " hot" : ""}">${r.night}%</span>
@@ -402,13 +402,13 @@ function renderApps(period) {
 let ACTIVE_GOALS = GOALS;
 
 const PERSONA_AR = {
-  "Night-Time Browser": "متصفح الليلي",
-  "Frequent Checker": "المتفقد المتكرر",
-  "Social Scroller": "متقليب التواصل",
-  "Binge Streamer": "مشاهد الشراهة",
-  "Mobile Gamer": "لاعب الجوال",
-  "Work-Tethered": "مرتبط بالعمل",
-  "Escape User": "باحث عن الهروب",
+  "Night-Time Browser": "متصفّح الليل",
+  "Frequent Checker": "كثير فحص الهاتف",
+  "Social Scroller": "متقليب التواصل الاجتماعي",
+  "Binge Streamer": "المتفرّج المتواصل",
+  "Mobile Gamer": "لاعب الجوّال",
+  "Work-Tethered": "مشدود للعمل",
+  "Escape User": "الباحث عن الهروب",
   "Balanced User": "مستخدم متوازن",
 };
 
@@ -462,20 +462,20 @@ function buildGoalsFromAnswers(st) {
     "Doom-scrolling news": "News once per day",
   };
   const labelMapAr = {
-    "Scrolling late at night": "الهاتف برّا السرير قبل 11:30",
+    "Scrolling late at night": "الهاتف بعيد عن السرير قبل 11:30",
     "Checking my phone first thing in the morning": "بدون هاتف أول 30 دقيقة صباحًا",
-    "Too much social media": "تواصل اجتماعي أقل من 30 دقيقة/يوم",
-    "Watching short videos for too long": "فيديوهات قصيرة أقل من 20 دقيقة/يوم",
-    "Checking without any purpose": "فتح الهاتف بقصد فقط",
+    "Too much social media": "التواصل الاجتماعي أقل من 30 دقيقة يوميًا",
+    "Watching short videos for too long": "الفيديوهات القصيرة أقل من 20 دقيقة يوميًا",
+    "Checking without any purpose": "فتح الهاتف بهدف واضح فقط",
     "Using my phone while studying or working": "الهاتف بعيد وقت التركيز",
-    "Using my phone during meals or family time": "وجبات بدون هاتف",
-    "Answering notifications instantly": "تجميع الإشعارات",
-    "Gaming for too long": "ألعاب أقل من ساعة/يوم",
-    "Switching between many apps": "تطبيق واحد في المرة",
+    "Using my phone during meals or family time": "وجبات ووقت عائلي بدون هاتف",
+    "Answering notifications instantly": "الرد على الإشعارات دفعة واحدة",
+    "Gaming for too long": "الألعاب أقل من ساعة يوميًا",
+    "Switching between many apps": "تطبيق واحد في كل مرة",
     "Doom-scrolling news": "الأخبار مرة واحدة يوميًا",
   };
   const map = CURRENT_LANG === "ar" ? labelMapAr : labelMap;
-  const meta = CURRENT_LANG === "ar" ? "من استبيانك · الأسبوع 1" : "From your questionnaire · week 1";
+  const meta = CURRENT_LANG === "ar" ? "من إجاباتك · الأسبوع 1" : "From your questionnaire · week 1";
 
   return habits.slice(0, 3).map((h, i) => ({
     id: "q" + i,
@@ -496,11 +496,11 @@ function heroNoteFromAnswers(st) {
       || preSleep.indexOf("Short videos / streaming") >= 0;
 
   if (CURRENT_LANG === "ar") {
-    if (nightFlag) return "الاستخدام الليلي يدفع الدرجة: النوم المتأخر والتمرير قبل النوم يرفعان بُعد التوقيت.";
+    if (nightFlag) return "الاستخدام الليلي هو السبب الأكبر: السهر والتقليب قبل النوم يرفعان بُعد التوقيت.";
     if (cats.indexOf("Social media") >= 0 || cats.indexOf("Short videos") >= 0) {
-      return "جلسات التواصل والفيديو القصير ترفع درجتك. جرّب إيقاف الشاشة الساعة 22:00.";
+      return "جلسات التواصل والفيديو القصير ترفع درجتك. جرّب توقف الشاشة عند الساعة 22:00.";
     }
-    return "درجتك مستقرة. حافظ على الإيقاع الحالي وراجعها في مراجعة الأحد.";
+    return "درجتك مستقرة. حافظ على إيقاعك الحالي وراجعها يوم الأحد.";
   }
 
   if (nightFlag) {
@@ -536,12 +536,12 @@ function applyPersonalization() {
   if (pTitle) pTitle.textContent = pName;
   if (pSub) {
     const matchPct = Math.min(50 + persona.score * 9, 97);
-    pSub.textContent = CURRENT_LANG === "ar" ? `${matchPct}% تطابق` : `${matchPct}% match`;
+    pSub.textContent = CURRENT_LANG === "ar" ? `تطابق ${matchPct}%` : `${matchPct}% match`;
   }
   if (note) note.textContent = heroNoteFromAnswers(st);
   if (planEyebrow) {
     planEyebrow.textContent = CURRENT_LANG === "ar"
-      ? `مُعدّ لـ${pName} · G3`
+      ? `مُعدّة لـ${pName} · G3`
       : `Adapted to ${pName} · G3`;
   }
 
@@ -880,65 +880,65 @@ const LANG = {
     plan: "الخطة",
     profile: "الملف الشخصي",
     goodEvening: "مساء الخير، مورس",
-    riskHero: "مخاطر الرفاهية الرقمية",
+    riskHero: "المخاطر على رفاهيتك الرقمية",
     scoreTag: "G3 · مرتفع",
-    delta: "6 هذا الأسبوع",
-    heroNote: "الاستخدام الليلي يدفع الدرجة: 38% من وقتك بعد الساعة 22:00، وارتفاع في فتحات القفل المتأخرة.",
-    whyScore: "لماذا هذه الدرجة",
+    delta: "+6 هذا الأسبوع",
+    heroNote: "الاستخدام الليلي هو السبب الأكبر: 38% من وقتك بعد الساعة 22:00، وفتحات القفل المتأخرة زادت 18%.",
+    whyScore: "ما سبب هذه الدرجة؟",
     gotoAnalytics: "التحليلات",
-    profilePanel: "متصفح الليلي",
-    profilePanelTitle: "متصفح الليلي",
-    profileMatch: "78% تطابق",
+    profilePanel: "النمط",
+    profilePanelTitle: "متصفّح الليل",
+    profileMatch: "تطابق 78%",
     nextWeek: "الأسبوع القادم",
-    trendWorsen: "من المرجح أن تزداد سوءاً",
-    trendChance: "فرصة 68%",
+    trendWorsen: "يُرجَّح أن تزداد سوءًا",
+    trendChance: "احتمال 68%",
     screenTime: "وقت الشاشة",
     nightUse: "الاستخدام الليلي",
-    unlocks: "فتح القفل",
-    streak: "السلسلة",
+    unlocks: "مرات فتح الهاتف",
+    streak: "سلسلة الأيام",
     // analytics
     patterns: "أنماط",
-    riskTab: "المخاطرة",
-    timeTab: "وقت اليوم",
+    riskTab: "الخطر",
+    timeTab: "أوقات الاستخدام",
     appsTab: "التطبيقات",
-    riskTrend: "اتجاه المخاطرة",
-    actual: "حقيقي",
+    riskTrend: "اتجاه الخطر",
+    actual: "فعلي",
     forecast: "توقع",
-    trendNote: "انتقلت إلى G3 في الأسبوع 46 وبقيت هناك. التوقيت هو البعد الوحيد الذي ما زال في ارتفاع.",
+    trendNote: "دخلت النطاق G3 في الأسبوع 46 وبقيت فيه. التوقيت هو البعد الوحيد الذي لا يزال يرتفع.",
     lastFiveWeeks: "آخر خمسة أسابيع",
     whenUse: "متى تستخدم هاتفك",
     today: "اليوم",
-    peak: "ذروة 22:00–01:00. 38% من استخدام اليوم في النافذة الليلية.",
-    nightWindow: "النافذة الليلية",
+    peak: "الذروة بين 22:00 و01:00. 38% من استخدام اليوم يقع في الفترة الليلية.",
+    nightWindow: "الفترة الليلية",
     longestSession: "أطول جلسة",
     sessions: "الجلسات",
     acrossDay: "طوال اليوم",
     appCategories: "فئات التطبيقات",
     thisWeek: "هذا الأسبوع",
-    weekStackNote: "الاجتماعي والفيديو يستأثران بنسبة 73% من الأسبوع. اليوم مختلف — انظر إلى",
-    whereWeekWent: "أين ذهب الأسبوع",
+    weekStackNote: "تطبيقات التواصل والفيديو تأخذ 73% من الأسبوع. اليوم مختلف — راجع",
+    whereWeekWent: "توزيع وقت الأسبوع",
     moodCheckin: "تسجيل المزاج",
     optional: "اختياري",
-    moodQ: "كيف يمر يومك عليك؟",
+    moodQ: "كيف حالك اليوم؟",
     moodVeryLow: "منخفض جداً",
     moodLow: "منخفض",
     moodNeutral: "محايد",
     moodGood: "جيد",
     moodVeryGood: "جيد جداً",
-    moodCorr: "عبر 12 تسجيلاً، الأيام الهادئة ترتبط بمخاطرة أقل r = −0.41. عينة صغيرة — إشارة، وليس حكمًا.",
+    moodCorr: "خلال 12 تسجيلًا، الأيام الأهدأ ترتبط بخطر أقل (r = −0.41). العينة صغيرة — مؤشر مبدئي وليس حكمًا نهائيًا.",
     // apps
     screenTimeToday: "وقت الشاشة",
     moreThanYesterday: "12 دقيقة أكثر من أمس",
     period: "الفترة",
     week7: "7 أيام",
     month30: "30 يومًا",
-    twoApps: "تطبيقتان تحملان 55% من اليوم",
-    appsInsight: "إنستغرام وتيك توك يرفعان بُعد التوقيت لديك أكثر من غيرهما، ومعظم هذا الوقت بعد الساعة 22:00.",
+    twoApps: "تطبيقان يستهلكان 55% من وقت اليوم",
+    appsInsight: "إنستغرام وتيك توك هما الأكثر تأثيرًا في بُعد التوقيت لديك، ومعظم وقتهما بعد الساعة 22:00.",
     // plan
-    adaptedTo: "مُعدّ لمتصفح الليلي · G3",
+    adaptedTo: "مُعدّة لمتصفّح الليل · G3",
     week: "الأسبوع 49",
-    almostThere: "تقريباً هناك",
-    progSub: "هدف واحد متبقٍ قبل مراجعة الأحد. خطوات صغيرة، دون عقوبات.",
+    almostThere: "أوشكت على الإكمال",
+    progSub: "باقي هدف واحد قبل مراجعة الأحد. خطوات صغيرة وبدون عقوبات.",
     xp: "+60 نقطة خبرة",
     thisWeeksGoals: "أهداف هذا الأسبوع",
     goalCount: "2 من 3",
@@ -947,49 +947,49 @@ const LANG = {
     achievements: "الإنجازات",
     noPenalties: "بدون عقوبات",
     weekComplete: "الأسبوع مكتمل",
-    weekCompleteSub: "جميع الأهداف تم إنجازها. مراجعة الأحد تضع خطة الأسبوع القادم، أصعب قليلاً.",
+    weekCompleteSub: "أنجزت كل الأهداف. مراجعة الأحد تحدد خطة الأسبوع القادم بخطوة أصعب.",
     freshStart: "بداية جديدة",
     accept: "قبول",
     snooze: "تأجيل",
     dismiss: "تجاهل",
     addedToPlan: "أُضيف للأسبوع القادم.",
     snoozedToNext: "تم التأجيل للأسبوع القادم.",
-    dismissed: "تم التجاهل. سنقترح محفّزًا مختلفًا بدلاً من ذلك.",
+    dismissed: "تم التجاهل. سنقترح عليك بديلًا مختلفًا.",
     // profile
     you: "أنت",
     profileTitle: "الملف الشخصي",
-    student: "طالب · انضم منذ 3 أسابيع",
+    student: "طالب · معنا منذ 3 أسابيع",
     level3: "المستوى 3",
     xpProgress: "240 / 400 نقطة خبرة",
-    personaMembership: "عضوية الشخصية",
-    soft: "ناعمة",
+    personaMembership: "أنماط الشخصية",
+    soft: "مرن",
     dataTracking: "البيانات والتتبع",
     goalsReminders: "الأهداف والتذكيرات",
     difficulty: "الصعوبة",
-    difficultyVal: "متكيفة",
+    difficultyVal: "تتكيّف تلقائيًا",
     checkinDay: "يوم المراجعة",
     checkinDayVal: "الأحد",
     exportData: "تصدير بياناتي",
     exportVal: "JSON",
-    disclaimer: "أداة للتوعية الذاتية، ليست تشخيصًا. الدرجات تصف الأنماط، وليس حالة.",
+    disclaimer: "أداة للتوعية الذاتية وليست تشخيصًا. الدرجات تصف أنماط سلوكك، لا حالة مرضية.",
     // common
-    back: "الرجوع",
+    back: "رجوع",
     next: "التالي",
     reviewAnswers: "مراجعة الإجابات",
     startTheApp: "ابدأ التطبيق",
-    skip: "تخطي إلى عرض لوحة التحكم",
-    chooseOne: "اختر واحداً",
-    notDiagnosis: "أداة للتوعية الذاتية، ليست تشخيصًا طبيًا. في هذا التجريبي، الإجابات تبقى في جلسة متصفحك فقط.",
-    toastDifficulty: "الصعوبة متكيفة: الخطوات تتقلص أو تنمو مع تقدمك.",
-    toastCheckin: "يوم المراجعة هو الأحد. يمكنك نقله لاحقًا.",
+    skip: "تخطَّ إلى لوحة التحكم",
+    chooseOne: "اختر إجابة واحدة",
+    notDiagnosis: "أداة للتوعية الذاتية وليست تشخيصًا طبيًا. في هذا العرض التجريبي، إجاباتك تبقى في جلسة المتصفح فقط.",
+    toastDifficulty: "الصعوبة تتكيّف تلقائيًا: الخطوات تصغر أو تكبر مع تقدمك.",
+    toastCheckin: "يوم المراجعة هو الأحد. يمكنك تغييره لاحقًا.",
     toastExport: "التصدير جاهز: scrollers-export-morse.json (تجريبي).",
-    toastScoreInfo: "مؤشر مرجّح من 12 سلوكًا. كلما ارتفع، زاد الجهد، وليس تشخيصًا.",
+    toastScoreInfo: "مؤشر مرجّح من 12 سلوكًا. ارتفاعه يعني ضغطًا أكبر، وليس تشخيصًا طبيًا.",
     // dynamic / extra
     dateEyebrow: "الأربعاء، 10 ديسمبر",
-    unlocksLower: "فتح قفل",
-    atNight: "ليلاً",
+    unlocksLower: "مرات الفتح",
+    atNight: "ليلًا",
     otherApps: "تطبيقات أخرى",
-    trendAria: "ارتفعت المخاطرة من 39 إلى 62 خلال ثمانية أسابيع. التوقع: 66 و69.",
+    trendAria: "ارتفع الخطر من 39 إلى 62 خلال ثمانية أسابيع. التوقع: 66 و69.",
     forecastLabel: "توقع",
     forecastLower: "توقع",
     dimTiming: "التوقيت",
@@ -1008,9 +1008,9 @@ const LANG = {
     rec1Title: "الشاحن بعيد عن السرير",
     rec1Why: "إعادة تنظيم البيئة — إزالة المحفّز بدل الاعتماد على قوة الإرادة.",
     rec2Title: "كتم الإشعارات بعد 22:00",
-    rec2Why: "الإشارات والمحفزات — إشعارات أقل تعني فتحات أقل دون الحاجة لضبط النفس.",
+    rec2Why: "الإشارات والتنبيهات — إشعارات أقل تعني فتحات أقل للهاتف، دون الاعتماد على ضبط النفس.",
     ach1: "4 أيام متتالية",
-    ach2: "طائر مبكر",
+    ach2: "بداية مبكرة",
     ach3: "الدرجة −10",
     ach4: "أسبوع هادئ",
     personaNote: "عضوية مرنة. الشخص الواحد قد يحمل صفات عدة أنماط.",
@@ -1020,17 +1020,17 @@ const LANG = {
     toggleShare: "مشاركة بحثية مجهولة",
     turnedOn: "تم تفعيله.",
     turnedOff: "تم إيقافه.",
-    g1Title: "الهاتف برّا السرير قبل 11:30",
+    g1Title: "الهاتف بعيد عن السرير قبل 11:30",
     g1Meta: "5 من 7 ليالٍ",
     g2Title: "الاستخدام الليلي أقل من 30%",
     g2Meta: "38% → 30%",
-    g3Title: "أقل من 100 فتحة قفل يوميًا",
+    g3Title: "أقل من 100 مرة أفتح فيها الهاتف يوميًا",
     g3Meta: "اليوم: 118",
     moodSaved: "تم حفظ المزاج. يبقى على جهازك.",
     themeAria: "تبديل السمة اللونية",
     langAria: "تبديل اللغة",
     pageTitle: "سكرولرز — الرفاهية الرقمية",
-    qComplete: "اكتمل الاستبيان. يتم عرض لوحة التحكم التجريبية.",
+    qComplete: "اكتمل الاستبيان. هذه لوحة التحكم التجريبية.",
   },
 };
 
@@ -1114,6 +1114,7 @@ function initLang() {
     applyLang();
     sync();
     refreshDynamic();
+    if (typeof window.qRerender === "function") window.qRerender();
   });
   sync();
   applyLang();
