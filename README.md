@@ -2,7 +2,7 @@
 
 An interactive mobile-app prototype for a digital-wellbeing product. Five screens, one consistent mock dataset, no backend, no build step.
 
-**Live demo:** open `index.html` through a local server (see below) — `file://` blocks the bundled web fonts.
+**Live demo:** https://monzir995.github.io/scrollers-demo/ — or open `index.html` through a local server (see below); `file://` blocks the bundled web fonts.
 
 ```
 python -m http.server 8000 --bind 0.0.0.0
