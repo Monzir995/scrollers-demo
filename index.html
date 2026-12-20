@@ -85,10 +85,10 @@
             </div>
 
             <div class="score-line">
-              <div class="score"><span id="score-num">62</span><span class="den">/100</span></div>
+              <div class="score"><span id="score-num">62</span><span class="den" dir="ltr">/100</span></div>
               <div class="score-tags">
                 <span class="tag risk" data-t="scoreTag">G3 · Elevated</span>
-                <span class="delta"><i data-lucide="arrow-up-right"></i><span data-t="delta">6 this week</span></span>
+                <span class="delta"><i data-lucide="arrow-up-right"></i><span data-t-html="delta">6 this week</span></span>
               </div>
             </div>
 
@@ -280,7 +280,7 @@
                 <circle class="ring-bg" cx="60" cy="60" r="50"></circle>
                 <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="50"></circle>
               </svg>
-              <div class="ring-label"><strong id="plan-done">2</strong><span>of 3</span></div>
+              <div class="ring-label"><strong id="plan-done">2</strong><span id="ring-of">of 3</span></div>
             </div>
             <div class="progress-copy">
               <p class="prog-title" data-t="almostThere">Almost there</p>
@@ -370,11 +370,11 @@
       </main>
 
       <nav class="tabbar" role="tablist" aria-label="Main navigation">
-        <button class="tab is-active" role="tab" aria-selected="true" data-screen="dashboard"><i data-lucide="house"></i><span data-t="dashboard">Dashboard</span></button>
-        <button class="tab" role="tab" aria-selected="false" data-screen="analytics"><i data-lucide="chart-line"></i><span data-t="analytics">Analytics</span></button>
-        <button class="tab" role="tab" aria-selected="false" data-screen="apps"><i data-lucide="grid-2x2"></i><span data-t="apps">Apps</span></button>
-        <button class="tab" role="tab" aria-selected="false" data-screen="plan"><i data-lucide="list-checks"></i><span data-t="plan">Plan</span></button>
-        <button class="tab" role="tab" aria-selected="false" data-screen="profile"><i data-lucide="user-round"></i><span data-t="profile">Profile</span></button>
+        <button class="tab is-active" role="tab" aria-selected="true" data-screen="dashboard"><i data-lucide="house"></i><span data-t="tabDashboard">Dashboard</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="analytics"><i data-lucide="chart-line"></i><span data-t="tabAnalytics">Analytics</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="apps"><i data-lucide="grid-2x2"></i><span data-t="tabApps">Apps</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="plan"><i data-lucide="list-checks"></i><span data-t="tabPlan">Plan</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="profile"><i data-lucide="user-round"></i><span data-t="tabProfile">Profile</span></button>
       </nav>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>

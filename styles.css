@@ -1276,7 +1276,8 @@ svg { display: block; }
 [dir="rtl"] .row { direction: rtl; text-align: right; justify-content: space-between; }
 [dir="rtl"] .row-main { direction: rtl; }
 [dir="rtl"] .row-val { direction: rtl; text-align: left; }
-[dir="rtl"] .switch[aria-checked="true"]::after { transform: translateX(-16px); }
+[dir="rtl"] .row-val svg { transform: scaleX(-1); }
+[dir="rtl"] .ruler { direction: ltr; }
 
 [dir="rtl"] .disclaimer { direction: rtl; text-align: right; }
 

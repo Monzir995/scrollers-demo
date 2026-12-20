@@ -573,8 +573,12 @@ function syncPlan() {
   const c = 2 * Math.PI * 50;
 
   $("#plan-done").textContent = done;
+  const ringOf = $("#ring-of");
+  if (ringOf) ringOf.textContent = CURRENT_LANG === "ar" ? `من ${total}` : `of ${total}`;
   $("#goal-count").textContent = CURRENT_LANG === "ar" ? `${done} من ${total}` : `${done} of ${total}`;
-  $("#xp-count").textContent = CURRENT_LANG === "ar" ? `+${done * 30} نقطة خبرة` : `+${done * 30} XP`;
+  $("#xp-count").innerHTML = CURRENT_LANG === "ar"
+    ? `<bdi dir="ltr">+${done * 30}</bdi> نقطة خبرة`
+    : `+${done * 30} XP`;
   $("#ring-fg").style.strokeDasharray = `${c}`;
   $("#ring-fg").style.strokeDashoffset = `${c * (1 - done / total)}`;
 
@@ -708,6 +712,12 @@ const LANG = {
     themeDark: "Dark",
     langEn: "EN",
     langAr: "AR",
+    // bottom tab bar (kept short so labels never clip)
+    tabDashboard: "Dashboard",
+    tabAnalytics: "Analytics",
+    tabApps: "Apps",
+    tabPlan: "Plan",
+    tabProfile: "Profile",
     // dashboard
     dashboard: "Dashboard",
     analytics: "Analytics",
@@ -873,6 +883,12 @@ const LANG = {
     themeDark: "داكن",
     langEn: "EN",
     langAr: "AR",
+    // bottom tab bar (kept short so labels never clip)
+    tabDashboard: "الرئيسية",
+    tabAnalytics: "التحليلات",
+    tabApps: "التطبيقات",
+    tabPlan: "الخطة",
+    tabProfile: "حسابي",
     // dashboard
     dashboard: "لوحة التحكم",
     analytics: "التحليلات",
@@ -882,7 +898,7 @@ const LANG = {
     goodEvening: "مساء الخير، مورس",
     riskHero: "المخاطر على رفاهيتك الرقمية",
     scoreTag: "G3 · مرتفع",
-    delta: "+6 هذا الأسبوع",
+    delta: "<bdi dir=\"ltr\">+6</bdi> هذا الأسبوع",
     heroNote: "الاستخدام الليلي هو السبب الأكبر: 38% من وقتك بعد الساعة 22:00، وفتحات القفل المتأخرة زادت 18%.",
     whyScore: "ما سبب هذه الدرجة؟",
     gotoAnalytics: "التحليلات",
@@ -1023,7 +1039,7 @@ const LANG = {
     g1Title: "الهاتف بعيد عن السرير قبل 11:30",
     g1Meta: "5 من 7 ليالٍ",
     g2Title: "الاستخدام الليلي أقل من 30%",
-    g2Meta: "38% → 30%",
+    g2Meta: "من 38% إلى 30%",
     g3Title: "أقل من 100 مرة أفتح فيها الهاتف يوميًا",
     g3Meta: "اليوم: 118",
     moodSaved: "تم حفظ المزاج. يبقى على جهازك.",
@@ -1060,6 +1076,10 @@ function applyLang() {
   // Translate static elements marked with data-t (text leaves only)
   $$("[data-t]").forEach((el) => {
     el.textContent = t(el.getAttribute("data-t"));
+  });
+  // Trusted strings that need inline markup (e.g. <bdi> around +6)
+  $$("[data-t-html]").forEach((el) => {
+    el.innerHTML = t(el.getAttribute("data-t-html"));
   });
   // Translate placeholder attributes
   $$("[data-t-placeholder]").forEach((el) => {
