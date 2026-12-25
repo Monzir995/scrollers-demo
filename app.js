@@ -136,43 +136,101 @@ function el(name, attrs = {}, parent) {
   return node;
 }
 
+/* ── local persistence (demo only, stays on device) ───── */
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const val = JSON.parse(raw);
+    return val === null || val === undefined ? fallback : val;
+  } catch (e) { return fallback; }
+}
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+
+const PREF = {
+  difficulty: "Adaptive",
+  checkin: 0, // 0 = Sunday
+  mood: 0,
+  toggles: { usage: true, mood: true, alerts: false, share: false },
+  goals: {}, // done overrides by goal id
+  recs: {}, // rec id -> accepted | snoozed | dismissed
+  appsSort: "time", // time | night
+};
+
+function loadPrefs() {
+  const saved = loadJSON("scrollers-prefs", null);
+  if (!saved || typeof saved !== "object") return;
+  if (typeof saved.difficulty === "string") PREF.difficulty = saved.difficulty;
+  if (typeof saved.checkin === "number" && saved.checkin >= 0 && saved.checkin <= 6) PREF.checkin = saved.checkin;
+  if (typeof saved.mood === "number" && saved.mood >= 0 && saved.mood <= 5) PREF.mood = saved.mood;
+  if (saved.toggles && typeof saved.toggles === "object") Object.assign(PREF.toggles, saved.toggles);
+  if (saved.goals && typeof saved.goals === "object") PREF.goals = saved.goals;
+  if (saved.recs && typeof saved.recs === "object") PREF.recs = saved.recs;
+  if (saved.appsSort === "night" || saved.appsSort === "time") PREF.appsSort = saved.appsSort;
+}
+function savePrefs() { saveJSON("scrollers-prefs", PREF); }
+
+/* ── smooth path helper (Catmull-Rom → cubic Bézier) ──── */
+function smoothD(pts, k = 0.17) {
+  if (!pts.length) return "";
+  if (pts.length === 1) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) * k;
+    const c1y = p1[1] + (p2[1] - p0[1]) * k;
+    const c2x = p2[0] - (p3[0] - p1[0]) * k;
+    const c2y = p2[1] - (p3[1] - p1[1]) * k;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
 /* ── hero sparkline ───────────────────────────────────── */
 function renderSpark() {
   const host = $("#spark");
   if (!host) return;
   host.innerHTML = "";
-  const w = 320, h = 54, pad = 4;
+  const w = 320, h = 54, pad = 6;
   const vals = TREND.map((d) => d.v);
   const min = 30, max = 70;
   const x = (i) => pad + (i * (w - pad * 2)) / (vals.length - 1);
   const y = (v) => h - pad - ((v - min) / (max - min)) * (h - pad * 2);
-  const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none" }, host);
+  const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none", "aria-hidden": "true" }, host);
 
   const grad = el("linearGradient", { id: "sparkFill", x1: 0, y1: 0, x2: 0, y2: 1 }, el("defs", {}, svg));
   el("stop", { offset: "0%", "stop-color": "var(--amber)", "stop-opacity": "0.3" }, grad);
   el("stop", { offset: "100%", "stop-color": "var(--amber)", "stop-opacity": "0" }, grad);
 
   const pts = vals.map((v, i) => [x(i), y(v)]);
-  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-  el("path", { d: `${d} L${w - pad},${h} L${pad},${h} Z`, fill: "url(#sparkFill)" }, svg);
+  const d = smoothD(pts, 0.16);
+  el("path", { d: `${d} L${pts.at(-1)[0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`, fill: "url(#sparkFill)" }, svg);
   el("path", {
-    d, fill: "none", stroke: "var(--amber)", "stroke-width": 1.7,
-    "stroke-linecap": "round", "stroke-linejoin": "round",
+    d, fill: "none", stroke: "var(--amber)", "stroke-width": 1.9,
+    "stroke-linecap": "round", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke",
   }, svg);
-  el("circle", { cx: pts.at(-1)[0], cy: pts.at(-1)[1], r: 5.5, fill: "var(--amber)", "fill-opacity": "0.18" }, svg);
-  el("circle", { cx: pts.at(-1)[0], cy: pts.at(-1)[1], r: 2.6, fill: "var(--hero-ink)" }, svg);
+  el("circle", { cx: pts.at(-1)[0], cy: pts.at(-1)[1], r: 6.5, fill: "var(--amber)", "fill-opacity": "0.18" }, svg);
+  el("circle", { cx: pts.at(-1)[0], cy: pts.at(-1)[1], r: 3, fill: "var(--hero-ink)" }, svg);
 }
 
-/* ── dimension bars ───────────────────────────────────── */
+/* ── dimension bars (tappable for detail) ─────────────── */
 const DIM_AR = { Timing: "التوقيت", Frequency: "التكرار", Interference: "التداخل", Intensity: "الكثافة", Content: "المحتوى" };
 
+function dimLabel(name) {
+  return CURRENT_LANG === "ar" ? (DIM_AR[name] || name) : name;
+}
+
 function renderDims() {
-  const ar = CURRENT_LANG === "ar";
   $("#dims").innerHTML = DIMS.map(
-    (d) => `<div class="dim">
-      <div class="dim-top"><span class="dim-name">${ar ? (DIM_AR[d.name] || d.name) : d.name}</span><span class="dim-val">${d.value}</span></div>
-      <div class="dim-track"><span class="dim-fill ${d.cls}" style="width:${d.value}%"></span></div>
-    </div>`
+    (d) => `<button type="button" class="dim" data-dim="${d.name}">
+      <span class="dim-top"><span class="dim-name">${dimLabel(d.name)}</span><span class="dim-val">${d.value}<i data-lucide="chevron-right"></i></span></span>
+      <span class="dim-track"><span class="dim-fill ${d.cls}" style="width:${d.value}%"></span></span>
+    </button>`
   ).join("");
 }
 
@@ -182,77 +240,112 @@ function renderTrend() {
   if (!host) return;
   host.innerHTML = "";
 
-  const w = 320, h = 152, left = 20, right = 18, top = 12, bottom = 22;
+  const w = 320, h = 170, left = 24, right = 18, top = 18, bottom = 26;
   const min = 30, max = 80;
   const all = TREND.concat(FORECAST);
   const x = (i) => left + (i * (w - left - right)) / (all.length - 1);
   const y = (v) => top + (1 - (v - min) / (max - min)) * (h - top - bottom);
+  const font = "Geist, sans-serif";
 
   const svg = el("svg", {
     viewBox: `0 0 ${w} ${h}`, role: "img",
     "aria-label": t("trendAria"),
   }, host);
 
+  /* forecast region backdrop */
   const fx = x(TREND.length - 1);
-  el("rect", { x: fx, y: top, width: w - right - fx, height: h - top - bottom, fill: "var(--forecast-bg)" }, svg);
+  el("rect", { x: fx, y: top - 4, width: w - right - fx + 2, height: h - top - bottom + 4, rx: 6, fill: "var(--forecast-bg)" }, svg);
 
-  [40, 60, 80].forEach((v) => {
-    el("line", { x1: left, x2: w - right, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
-    const t = el("text", {
-      x: left - 5, y: y(v) + 3, "text-anchor": "end", "font-size": "7.5",
-      fill: "var(--ink-5)", "font-family": "Geist, sans-serif",
+  /* grade bands: G2 watchful · G3 elevated · G4 high */
+  const bands = [
+    { from: 30, to: 50, fill: "var(--band-g2)", label: "G2", at: 50, dy: 11 },
+    { from: 50, to: 75, fill: "var(--band-g3)", label: "G3", at: 75, dy: 18 },
+    { from: 75, to: 80, fill: "var(--band-g4)", label: "G4", at: 80, dy: 9 },
+  ];
+  bands.forEach((b) => {
+    const y1 = y(b.to);
+    const y2 = y(b.from);
+    el("rect", { x: left, y: y1, width: w - left - right, height: Math.max(0, y2 - y1), fill: b.fill }, svg);
+    const zl = el("text", {
+      x: left + 5, y: y(b.at) + b.dy, "text-anchor": "start", "font-size": "8",
+      "font-weight": "650", "letter-spacing": "0.1em", fill: "var(--ink-4)", "font-family": font,
     }, svg);
-    t.textContent = v;
+    zl.textContent = b.label;
   });
 
+  /* grid lines + y ticks */
+  [40, 60, 80].forEach((v) => {
+    el("line", { x1: left, x2: w - right, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    const tick = el("text", {
+      x: left - 6, y: y(v) + 3, "text-anchor": "end", "font-size": "9",
+      fill: "var(--ink-4)", "font-family": font,
+    }, svg);
+    tick.textContent = v;
+  });
+
+  /* today marker (actual → forecast boundary) */
+  el("line", { x1: fx, x2: fx, y1: top - 4, y2: h - bottom, stroke: "var(--line-4)", "stroke-width": 1, "stroke-dasharray": "2 3" }, svg);
+
   const series = TREND.map((d, i) => [x(i), y(d.v)]);
-  const d = series.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  const dLine = smoothD(series, 0.16);
 
   const grad = el("linearGradient", { id: "areaFill", x1: 0, y1: 0, x2: 0, y2: 1 }, el("defs", {}, svg));
-  el("stop", { offset: "0%", "stop-color": "var(--amber)", "stop-opacity": "0.22" }, grad);
+  el("stop", { offset: "0%", "stop-color": "var(--amber)", "stop-opacity": "0.26" }, grad);
   el("stop", { offset: "100%", "stop-color": "var(--amber)", "stop-opacity": "0" }, grad);
-  el("path", { d: `${d} L${series.at(-1)[0]},${h - bottom} L${series[0][0]},${h - bottom} Z`, fill: "url(#areaFill)" }, svg);
+  const baseY = y(min);
+  el("path", { d: `${dLine} L${series.at(-1)[0].toFixed(1)},${baseY.toFixed(1)} L${series[0][0].toFixed(1)},${baseY.toFixed(1)} Z`, fill: "url(#areaFill)" }, svg);
 
   el("path", {
-    d, fill: "none", stroke: "var(--amber)", "stroke-width": 2,
+    d: dLine, fill: "none", stroke: "var(--amber)", "stroke-width": 2.2,
     "stroke-linecap": "round", "stroke-linejoin": "round",
   }, svg);
 
+  /* forecast (dashed, continuing from last actual point) */
   const fpts = [[x(TREND.length - 1), y(TREND.at(-1).v)]]
     .concat(FORECAST.map((p, i) => [x(TREND.length + i), y(p.v)]));
   el("path", {
-    d: fpts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "),
-    fill: "none", stroke: "var(--forecast)", "stroke-width": 1.8,
+    d: smoothD(fpts, 0.16),
+    fill: "none", stroke: "var(--forecast)", "stroke-width": 1.9,
     "stroke-dasharray": "4 4", "stroke-linecap": "round",
   }, svg);
   fpts.slice(1).forEach((p, i) => {
-    el("circle", { cx: p[0], cy: p[1], r: 2.4, fill: "var(--surf)", stroke: "var(--forecast)", "stroke-width": 1.5 }, svg);
-    const t = el("text", {
-      x: p[0], y: h - 6, "text-anchor": "middle", "font-size": "7.5",
-      fill: "var(--ink-5)", "font-family": "Geist, sans-serif",
+    el("circle", { cx: p[0], cy: p[1], r: 2.6, fill: "var(--surf)", stroke: "var(--forecast)", "stroke-width": 1.6 }, svg);
+    const ft = el("text", {
+      x: p[0], y: h - 6, "text-anchor": "middle", "font-size": "9",
+      fill: "var(--ink-4)", "font-family": font,
     }, svg);
-    t.textContent = FORECAST[i].w;
+    ft.textContent = FORECAST[i].w;
   });
 
+  /* actual points + week labels */
   series.forEach((p, i) => {
     const last = i === series.length - 1;
     el("circle", {
-      cx: p[0], cy: p[1], r: last ? 3.2 : 2,
+      cx: p[0], cy: p[1], r: last ? 3.6 : 2.2,
       fill: last ? "var(--ink)" : "var(--surf)",
-      stroke: last ? "var(--ink)" : "var(--amber)", "stroke-width": last ? 0 : 1.4,
+      stroke: last ? "var(--ink)" : "var(--amber)", "stroke-width": last ? 0 : 1.6,
     }, svg);
     if (i % 2 === 0 || last) {
-      const t = el("text", {
-        x: p[0], y: h - 6, "text-anchor": "middle", "font-size": "7.5",
-        fill: "var(--ink-5)", "font-family": "Geist, sans-serif",
+      const wl = el("text", {
+        x: p[0], y: h - 6, "text-anchor": "middle", "font-size": "9",
+        fill: "var(--ink-4)", "font-family": font,
       }, svg);
-      t.textContent = TREND[i].w;
+      wl.textContent = TREND[i].w;
     }
   });
 
+  /* value badge on the latest actual point */
+  const lastP = series.at(-1);
+  el("rect", { x: lastP[0] - 12, y: lastP[1] - 25, width: 24, height: 15, rx: 7.5, fill: "var(--ink)" }, svg);
+  const badge = el("text", {
+    x: lastP[0], y: lastP[1] - 14, "text-anchor": "middle", "font-size": "9.5",
+    "font-weight": "700", fill: "var(--surf)", "font-family": font,
+  }, svg);
+  badge.textContent = TREND.at(-1).v;
+
   const fl = el("text", {
-    x: fx + 4, y: top + 9, "text-anchor": "start", "font-size": "7",
-    fill: "var(--ink-6)", "font-family": "Geist, sans-serif", "letter-spacing": "0.1em",
+    x: w - right - 1, y: top + 5, "text-anchor": "end", "font-size": "7.5",
+    "font-weight": "650", fill: "var(--ink-4)", "font-family": font, "letter-spacing": "0.1em",
   }, svg);
   fl.textContent = t("forecastLabel");
 
@@ -264,7 +357,7 @@ function renderTrend() {
     x1: 0, x2: 0, y1: top, y2: h - bottom,
     stroke: "var(--ink)", "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0,
   }, svg);
-  const scrubDot = el("circle", { r: 4, fill: "var(--ink)", opacity: 0 }, svg);
+  const scrubDot = el("circle", { r: 4.5, fill: "var(--ink)", stroke: "var(--surf)", "stroke-width": 1.5, opacity: 0 }, svg);
 
   const tip = document.createElement("div");
   tip.className = "chart-tip";
@@ -314,8 +407,28 @@ function renderHourly() {
     const night = i >= 22 || i <= 1;
     const peak = v === max;
     return `<span class="hour${night ? " is-night" : ""}${peak ? " is-peak" : ""}"
-      style="height:${Math.max(4, (v / max) * 88)}px" title="${String(i).padStart(2, "0")}:00 · ${v}m"></span>`;
-  }).join("");
+      data-h="${String(i).padStart(2, "0")}" data-m="${v}"
+      style="height:${Math.max(4, (v / max) * 88)}px"></span>`;
+  }).join("") + `<span class="chart-tip hour-tip" id="hour-tip" aria-hidden="true"></span>`;
+
+  const tip = $("#hour-tip", host);
+  if (!tip) return;
+  const show = (bar) => {
+    const hh = bar.dataset.h;
+    const mm = bar.dataset.m;
+    tip.textContent = CURRENT_LANG === "ar" ? `${hh}:00 · ${mm} دقيقة` : `${hh}:00 · ${mm}m`;
+    tip.style.left = `${bar.offsetLeft + bar.offsetWidth / 2}px`;
+    tip.style.top = `${bar.offsetTop}px`;
+    tip.classList.add("is-on");
+  };
+  host.onpointermove = (ev) => {
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const bar = under && under.closest ? under.closest(".hour") : null;
+    if (bar && host.contains(bar)) show(bar);
+    else tip.classList.remove("is-on");
+  };
+  host.onpointerdown = host.onpointermove;
+  host.onpointerleave = () => tip.classList.remove("is-on");
 }
 
 function renderDaySplit() {
@@ -359,10 +472,18 @@ function renderWeekCats() {
 }
 
 /* ── apps list ────────────────────────────────────────── */
+function activePeriod() {
+  return document.querySelector(".chip.is-active")?.dataset.period || "today";
+}
+
 function renderApps(period) {
   const data = APPS[period];
-  const rows = [...data.rows].sort((a, b) => b.min - a.min);
-  const max = rows[0].min;
+  const byTime = [...data.rows].sort((a, b) => b.min - a.min);
+  const max = byTime[0].min;
+  const byNight = PREF.appsSort === "night";
+  const rows = byNight
+    ? [...data.rows].sort((a, b) => b.night - a.night || b.min - a.min)
+    : byTime;
   const ar = CURRENT_LANG === "ar";
   const catName = catLabel;
   const unlocksLbl = t("unlocksLower");
@@ -371,7 +492,14 @@ function renderApps(period) {
   $("#apps-unlocks").textContent = data.unlocks;
   $("#apps-night").textContent = `${data.night}%`;
 
-  $("#applist").innerHTML = rows.map((r) => `
+  const sortBtn = (id, label) => {
+    const on = (PREF.appsSort === "night") === (id === "night");
+    return `<button type="button" class="al-sort${on ? " is-active" : ""}" data-sort="${id}" aria-pressed="${on}">${label}${on ? `<i data-lucide="arrow-down"></i>` : ""}</button>`;
+  };
+
+  $("#applist").innerHTML =
+    `<div class="applist-head" role="group" aria-label="${t("period")}">${sortBtn("time", t("sortTime"))}${sortBtn("night", t("sortNight"))}</div>` +
+    rows.map((r) => `
     <div class="approw">
       <span class="tile ${r.cls}">${r.key ? `<img src="${LOGOS[r.key]}" alt="${rowName(r)} logo">` : `<i data-lucide="${r.icon}"></i>`}</span>
       <div class="app-main">
@@ -382,7 +510,7 @@ function renderApps(period) {
       <span class="night-pill${r.night >= 30 ? " hot" : ""}">${r.night}%</span>
     </div>`).join("");
 
-  const top2 = Math.floor(((rows[0].min + rows[1].min) / data.total) * 100);
+  const top2 = Math.floor(((byTime[0].min + byTime[1].min) / data.total) * 100);
   const periodAr = { today: "اليوم", week: "هذا الأسبوع", month: "هذا الشهر" };
   $("#insight-title").textContent = ar
     ? `تطبيقتان تحملان ${top2}% من ${periodAr[period] || ""}`
@@ -400,6 +528,43 @@ function renderApps(period) {
 
 /* ── questionnaire → app bridge ───────────────────────── */
 let ACTIVE_GOALS = GOALS;
+
+function goalTitle(g) {
+  if (g.titleKey) return t(g.titleKey);
+  return g.key ? t(g.key + "Title") : g.title;
+}
+function goalMeta(g) {
+  if (g.metaKey) return t(g.metaKey);
+  return g.key ? t(g.key + "Meta") : g.meta;
+}
+
+/* Apply saved done-states and re-attach accepted recommendations as goals. */
+function applyGoalPrefs() {
+  const goals = ACTIVE_GOALS || GOALS;
+  goals.forEach((g) => {
+    if (Object.prototype.hasOwnProperty.call(PREF.goals, g.id)) g.done = !!PREF.goals[g.id];
+  });
+  Object.keys(PREF.recs).forEach((rid) => {
+    if (PREF.recs[rid] !== "accepted") return;
+    const id = "rec-" + rid;
+    if (goals.some((g) => g.id === id)) return;
+    const rec = RECS.find((r) => r.id === rid);
+    if (rec) goals.push({ id, titleKey: rec.titleKey, metaKey: "recMeta", done: false });
+  });
+}
+
+function addRecGoal(rec) {
+  const goals = ACTIVE_GOALS || GOALS;
+  const id = "rec-" + rec.id;
+  if (goals.some((g) => g.id === id)) return;
+  goals.push({ id, titleKey: rec.titleKey, metaKey: "recMeta", done: false });
+}
+
+function removeRecGoal(rid) {
+  const goals = ACTIVE_GOALS || GOALS;
+  const i = goals.findIndex((g) => g.id === "rec-" + rid);
+  if (i >= 0) goals.splice(i, 1);
+}
 
 const PERSONA_AR = {
   "Night-Time Browser": "متصفّح الليل",
@@ -526,6 +691,7 @@ function applyPersonalization() {
     if (note) note.textContent = t("heroNote");
     if (planEyebrow) planEyebrow.textContent = t("adaptedTo");
     ACTIVE_GOALS = ACTIVE_GOALS || GOALS;
+    applyGoalPrefs();
     renderGoals(ACTIVE_GOALS);
     renderPersonas();
     return;
@@ -546,6 +712,7 @@ function applyPersonalization() {
   }
 
   ACTIVE_GOALS = buildGoalsFromAnswers(st);
+  applyGoalPrefs();
   renderGoals(ACTIVE_GOALS);
   renderPersonas();
   lucide.createIcons();
@@ -558,8 +725,8 @@ function renderGoals(goalsOverride) {
     (g) => `<button class="goal${g.done ? " is-done" : ""}" data-goal="${g.id}" aria-pressed="${g.done}">
       <span class="goal-box"><i data-lucide="check"></i></span>
       <span class="goal-copy">
-        <span class="goal-title">${g.key ? t(g.key + "Title") : g.title}</span>
-        <span class="goal-meta">${g.key ? t(g.key + "Meta") : g.meta}</span>
+        <span class="goal-title">${goalTitle(g)}</span>
+        <span class="goal-meta">${goalMeta(g)}</span>
       </span>
     </button>`
   ).join("");
@@ -582,6 +749,14 @@ function syncPlan() {
   $("#ring-fg").style.strokeDasharray = `${c}`;
   $("#ring-fg").style.strokeDashoffset = `${c * (1 - done / total)}`;
 
+  const left = total - done;
+  const badge = $("#tab-plan-badge");
+  if (badge) {
+    badge.hidden = left === 0;
+    badge.textContent = left > 0 ? String(left) : "";
+    badge.setAttribute("aria-label", CURRENT_LANG === "ar" ? `${left} أهداف متبقية` : `${left} goals left`);
+  }
+
   $(".prog-title").textContent = done === total ? t("weekComplete") : done === 0 ? t("freshStart") : t("almostThere");
   $(".prog-sub").textContent = done === total
     ? t("weekCompleteSub")
@@ -589,8 +764,19 @@ function syncPlan() {
 }
 
 function renderRecs() {
-  $("#recs").innerHTML = RECS.map(
-    (r) => `<article class="rec" data-rec="${r.id}">
+  const statusMap = {
+    accepted: ["addedShort", "check", "is-accepted"],
+    snoozed: ["snoozedShort", "clock", "is-gone"],
+    dismissed: ["dismissedShort", "eye-off", "is-gone"],
+  };
+  $("#recs").innerHTML = RECS.map((r) => {
+    const st = statusMap[PREF.recs[r.id]];
+    const actions = st
+      ? `<span class="rec-status"><i data-lucide="${st[1]}"></i>${t(st[0])}</span><button class="btn ghost" type="button" data-act="undo">${t("undo")}</button>`
+      : `<button class="btn primary" type="button" data-act="accept">${t("accept")}</button>
+         <button class="btn" type="button" data-act="snooze">${t("snooze")}</button>
+         <button class="btn ghost" type="button" data-act="dismiss">${t("dismiss")}</button>`;
+    return `<article class="rec${st ? " " + st[2] : ""}" data-rec="${r.id}">
       <div class="rec-head">
         <span class="rec-icon"><i data-lucide="${r.icon}"></i></span>
         <div>
@@ -598,13 +784,9 @@ function renderRecs() {
           <p class="rec-why">${t(r.whyKey)}</p>
         </div>
       </div>
-      <div class="rec-actions">
-        <button class="btn primary" data-act="accept">${t("accept")}</button>
-        <button class="btn" data-act="snooze">${t("snooze")}</button>
-        <button class="btn ghost" data-act="dismiss">${t("dismiss")}</button>
-      </div>
-    </article>`
-  ).join("");
+      <div class="rec-actions">${actions}</div>
+    </article>`;
+  }).join("");
   lucide.createIcons();
 }
 
@@ -640,39 +822,69 @@ function renderPersonas() {
 function renderToggles() {
   const ar = CURRENT_LANG === "ar";
   const rows = [
-    { label: "Usage collection", arLabel: "جمع الاستخدام", icon: "smartphone", on: true },
-    { label: "Mood check-in", arLabel: "تسجيل المزاج", icon: "smile", on: true },
-    { label: "Predictive alerts", arLabel: "تنبيهات توقعية", icon: "bell-ring", on: false },
-    { label: "Anonymous research sharing", arLabel: "مشاركة بحثية مجهولة", icon: "share-2", on: false },
+    { key: "usage", label: "Usage collection", arLabel: "جمع الاستخدام", icon: "smartphone" },
+    { key: "mood", label: "Mood check-in", arLabel: "تسجيل المزاج", icon: "smile" },
+    { key: "alerts", label: "Predictive alerts", arLabel: "تنبيهات توقعية", icon: "bell-ring" },
+    { key: "share", label: "Anonymous research sharing", arLabel: "مشاركة بحثية مجهولة", icon: "share-2" },
   ];
   $("#toggles").innerHTML = rows.map(
     (r) => {
       const lbl = ar ? r.arLabel : r.label;
-      return `<div class="row">
+      const on = PREF.toggles[r.key] === true;
+      return `<div class="row" data-toggle="${r.key}">
       <span class="row-main"><i data-lucide="${r.icon}"></i><span>${lbl}</span></span>
-      <button class="switch" role="switch" aria-checked="${r.on}" aria-label="${lbl}"></button>
+      <button class="switch" type="button" role="switch" aria-checked="${on}" aria-label="${lbl}"></button>
     </div>`;
     }
   ).join("");
 }
 
-/* ── toast ────────────────────────────────────────────── */
+/* ── toast (optionally with one inline action) ────────── */
 let toastTimer;
-function toast(msg) {
+function toast(msg, actionLabel, onAction) {
   const box = $("#toast");
-  box.textContent = msg;
+  box.textContent = "";
+  const span = document.createElement("span");
+  span.textContent = msg;
+  box.appendChild(span);
+  if (actionLabel && typeof onAction === "function") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "toast-act";
+    b.textContent = actionLabel;
+    b.addEventListener("click", () => {
+      box.classList.remove("is-on");
+      clearTimeout(toastTimer);
+      onAction();
+    }, { once: true });
+    box.appendChild(b);
+  }
   box.classList.add("is-on");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => box.classList.remove("is-on"), 2600);
+  toastTimer = setTimeout(() => box.classList.remove("is-on"), actionLabel ? 4500 : 2600);
 }
 
 /* ── navigation ───────────────────────────────────────── */
+const SCREENS = ["dashboard", "analytics", "apps", "plan", "profile"];
+const SCREEN_ICON = {
+  dashboard: "house",
+  analytics: "chart-line",
+  apps: "grid-2x2",
+  plan: "list-checks",
+  profile: "user-round",
+};
+
 function goScreen(name) {
   $$(".screen").forEach((s) => s.classList.toggle("is-active", s.id === `screen-${name}`));
   $$(".tab").forEach((t) => {
     const on = t.dataset.screen === name;
     t.classList.toggle("is-active", on);
     t.setAttribute("aria-selected", String(on));
+  });
+  $$(".sh-screen-btn").forEach((b) => {
+    const on = b.dataset.screen === name;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-selected", String(on));
   });
   $("#scroll").scrollTop = 0;
   requestAnimationFrame(animateBars);
@@ -687,21 +899,28 @@ function animateBars() {
 }
 
 /* ── theme switch ─────────────────────────────────────── */
+function setTheme(next, persist = true) {
+  const value = next === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = value;
+  if (persist) { try { localStorage.setItem("scrollers-theme", value); } catch (e) {} }
+  const btn = $("#theme-toggle");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(value === "light"));
+    btn.setAttribute("aria-label", t("themeAria"));
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", value === "light" ? "#f6f3ec" : "#0b0f0d");
+  syncShowcase();
+}
+
+function toggleTheme() {
+  setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+}
+
 function initTheme() {
   const btn = $("#theme-toggle");
-  if (!btn) return;
-  const sync = () => {
-    const light = document.documentElement.dataset.theme === "light";
-    btn.setAttribute("aria-pressed", String(light));
-    btn.setAttribute("aria-label", t("themeAria"));
-  };
-  btn.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    sync();
-    try { localStorage.setItem("scrollers-theme", next); } catch (e) {}
-  });
-  sync();
+  if (btn) btn.addEventListener("click", toggleTheme);
+  setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark", false);
 }
 
 /* ── language (EN / AR) ───────────────────────────────── */
@@ -876,6 +1095,78 @@ const LANG = {
     langAria: "Switch language",
     pageTitle: "Scrollers — Digital Wellbeing",
     qComplete: "Questionnaire complete. Showing demo dashboard.",
+    // showcase (demo chrome)
+    shScreen: "Screen",
+    shAppearance: "Appearance",
+    shOnboarding: "Onboarding",
+    shShortcuts: "Shortcuts",
+    shDark: "Dark",
+    shLight: "Light",
+    shReplay: "Replay questionnaire",
+    shReset: "Reset demo data",
+    shResetConfirm: "Click again to confirm",
+    shNote: "Answers and settings stay in this browser only.",
+    shKeyJump: "Jump to screen",
+    shKeyTheme: "Toggle theme",
+    shKeyLang: "Toggle language",
+    shKeyReplay: "Replay questionnaire",
+    // sheets
+    close: "Close",
+    undo: "Undo",
+    scoreSheetEyebrow: "Digital wellbeing risk",
+    scoreSheetTitle: "How the score works",
+    scoreSheetIntro: "A weighted index of 12 behaviours from the last 7 days. Higher means more strain — not a diagnosis.",
+    scoreSheetDims: "What feeds into your score",
+    gradeG1: "Calm",
+    gradeG2: "Watchful",
+    gradeG3: "Elevated",
+    gradeG4: "High",
+    gradeYou: "You are here",
+    scoreSheetNote: "Scores describe patterns, not a condition. If things feel heavy, talk to someone you trust or a professional.",
+    dimSheetMoves: "What moves it",
+    dimTimingDesc: "When you use your phone — late-night scrolling and use close to bedtime push this up.",
+    dimTimingTip: "Try a screens-off window 30 minutes before bed.",
+    dimFrequencyDesc: "How often you pick the phone up, including quick checks with no clear purpose.",
+    dimFrequencyTip: "Batch notifications and keep the phone out of reach while focusing.",
+    dimInterferenceDesc: "How much phone use cuts into sleep, study, work or time with people.",
+    dimInterferenceTip: "Keep meals and focus blocks phone-free.",
+    dimIntensityDesc: "How long each session runs once you start — short picks versus long binges.",
+    dimIntensityTip: "Set a timer before opening short-video apps.",
+    dimContentDesc: "The kind of content that pulls you in most — social feeds, short video, news or games.",
+    dimContentTip: "Mute or unfollow accounts that leave you drained.",
+    difficultySheetTitle: "Goal difficulty",
+    difficultyIntro: "How hard weekly goals feel. You can change this any time.",
+    diffGentle: "Gentle",
+    diffGentleDesc: "One small goal at a time.",
+    diffSteady: "Steady",
+    diffSteadyDesc: "Two to three goals a week.",
+    diffAdaptive: "Adaptive",
+    diffAdaptiveDesc: "Goals grow or shrink with your progress.",
+    diffChallenging: "Challenging",
+    diffChallengingDesc: "Push harder when you have momentum.",
+    difficultySet: "Difficulty set to ",
+    checkinSheetTitle: "Check-in day",
+    checkinIntro: "When your week resets and new goals are set.",
+    day0: "Sunday",
+    day1: "Monday",
+    day2: "Tuesday",
+    day3: "Wednesday",
+    day4: "Thursday",
+    day5: "Friday",
+    day6: "Saturday",
+    checkinSet: "Check-in moved to ",
+    exportDone: "Export ready: scrollers-export-morse.json",
+    sortTime: "Time",
+    sortNight: "At night",
+    addedShort: "Added to next week's goals",
+    snoozedShort: "Snoozed to next week",
+    dismissedShort: "Dismissed — we'll suggest a different cue.",
+    recMeta: "From recommendations · next week",
+    retake: "Retake questionnaire",
+    retakeVal: "Open",
+    sheetCloseAria: "Close",
+    removedFromPlan: "Removed from next week's goals.",
+    restoredRec: "Restored.",
   },
   ar: {
     // chrome
@@ -1047,6 +1338,78 @@ const LANG = {
     langAria: "تبديل اللغة",
     pageTitle: "سكرولرز — الرفاهية الرقمية",
     qComplete: "اكتمل الاستبيان. هذه لوحة التحكم التجريبية.",
+    // showcase (demo chrome)
+    shScreen: "الشاشة",
+    shAppearance: "المظهر",
+    shOnboarding: "التهيئة",
+    shShortcuts: "الاختصارات",
+    shDark: "داكن",
+    shLight: "فاتح",
+    shReplay: "إعادة الاستبيان",
+    shReset: "تصفير بيانات العرض",
+    shResetConfirm: "اضغط مرة أخرى للتأكيد",
+    shNote: "الإجابات والإعدادات تبقى في هذا المتصفح فقط.",
+    shKeyJump: "الانتقال للشاشة",
+    shKeyTheme: "تبديل السمة",
+    shKeyLang: "تبديل اللغة",
+    shKeyReplay: "إعادة الاستبيان",
+    // sheets
+    close: "إغلاق",
+    undo: "تراجع",
+    scoreSheetEyebrow: "المخاطر على رفاهيتك الرقمية",
+    scoreSheetTitle: "كيف تُحسب الدرجة؟",
+    scoreSheetIntro: "مؤشر مرجّح من 12 سلوكًا خلال آخر 7 أيام. ارتفاعه يعني ضغطًا أكبر — وليس تشخيصًا طبيًا.",
+    scoreSheetDims: "ما يساهم في درجتك",
+    gradeG1: "هادئ",
+    gradeG2: "يقظ",
+    gradeG3: "مرتفع",
+    gradeG4: "عالٍ",
+    gradeYou: "أنت هنا",
+    scoreSheetNote: "الدرجات تصف أنماطًا وليست حالة مرضية. إن كان الأمر يثقل عليك فتحدث مع شخص تثق به أو مختص.",
+    dimSheetMoves: "ما يحرّك هذا البعد",
+    dimTimingDesc: "متى تستخدم هاتفك — التقليب ليلًا والاستخدام قرب النوم يرفعان هذا البعد.",
+    dimTimingTip: "جرّب إيقاف الشاشة قبل النوم بنصف ساعة.",
+    dimFrequencyDesc: "كم مرة ترفع الهاتف، بما فيها الفتحات السريعة بلا هدف واضح.",
+    dimFrequencyTip: "اجمع الإشعارات وابقِ الهاتف بعيدًا وقت التركيز.",
+    dimInterferenceDesc: "كم يقتحم استخدام الهاتف نومك ودراستك وعملك ووقتك مع الناس.",
+    dimInterferenceTip: "اجعل الوجبات وفترات التركيز بلا هاتف.",
+    dimIntensityDesc: "كم تطول الجلسة بعد أن تبدأ — فتحات قصيرة أم جلسات طويلة.",
+    dimIntensityTip: "اضبط مؤقتًا قبل فتح تطبيقات الفيديو القصير.",
+    dimContentDesc: "نوع المحتوى الذي يجذبك أكثر — التواصل، الفيديو القصير، الأخبار أم الألعاب.",
+    dimContentTip: "اكتم أو ألغِ متابعة الحسابات التي تستنزفك.",
+    difficultySheetTitle: "صعوبة الأهداف",
+    difficultyIntro: "ما مدى صعوبة أهدافك الأسبوعية؟ يمكنك تغييرها في أي وقت.",
+    diffGentle: "لطيف",
+    diffGentleDesc: "هدف صغير واحد في كل مرة.",
+    diffSteady: "ثابت",
+    diffSteadyDesc: "هدفان إلى ثلاثة أهداف أسبوعيًا.",
+    diffAdaptive: "متكيّف",
+    diffAdaptiveDesc: "الأهداف تكبر أو تصغر مع تقدمك.",
+    diffChallenging: "متحدٍّ",
+    diffChallengingDesc: "اضغط أكثر حين تكون لديك دفعة.",
+    difficultySet: "تم ضبط الصعوبة على ",
+    checkinSheetTitle: "يوم المراجعة",
+    checkinIntro: "متى يبدأ أسبوعك من جديد وتُحدَّد الأهداف الجديدة؟",
+    day0: "الأحد",
+    day1: "الاثنين",
+    day2: "الثلاثاء",
+    day3: "الأربعاء",
+    day4: "الخميس",
+    day5: "الجمعة",
+    day6: "السبت",
+    checkinSet: "نُقلت المراجعة إلى ",
+    exportDone: "التصدير جاهز: scrollers-export-morse.json",
+    sortTime: "الوقت",
+    sortNight: "ليلًا",
+    addedShort: "أُضيف إلى أهداف الأسبوع القادم",
+    snoozedShort: "تم التأجيل للأسبوع القادم",
+    dismissedShort: "تم التجاهل — سنقترح عليك بديلًا مختلفًا.",
+    recMeta: "من الاقتراحات · الأسبوع القادم",
+    retake: "إعادة الاستبيان",
+    retakeVal: "فتح",
+    sheetCloseAria: "إغلاق",
+    removedFromPlan: "أُزيل من أهداف الأسبوع القادم.",
+    restoredRec: "تمت الاستعادة.",
   },
 };
 
@@ -1111,33 +1474,151 @@ function refreshDynamic() {
   renderDims();
   renderTrend();
   renderWeeklist();
+  renderHourly();
   renderDaySplit();
   renderWeekCats();
-  renderApps(document.querySelector(".chip.is-active")?.dataset.period || "today");
+  renderApps(activePeriod());
   renderRecs();
   renderAchievements();
   renderToggles();
+  syncDifficultyRow();
+  syncCheckinRow();
+  syncMood();
   applyPersonalization();
   lucide.createIcons();
+}
+
+function setLang(lang, persist = true) {
+  CURRENT_LANG = lang === "ar" ? "ar" : "en";
+  if (persist) { try { localStorage.setItem("scrollers-lang", CURRENT_LANG); } catch (e) {} }
+  closeSheet();
+  const btn = $("#lang-toggle");
+  if (btn) btn.setAttribute("aria-pressed", String(CURRENT_LANG === "ar"));
+  applyLang();
+  refreshDynamic();
+  if (typeof window.qRerender === "function") window.qRerender();
+  syncShowcase();
+}
+
+function toggleLang() {
+  setLang(CURRENT_LANG === "en" ? "ar" : "en");
 }
 
 function initLang() {
   loadLang();
   const btn = $("#lang-toggle");
-  if (!btn) return;
-  const sync = () => {
-    btn.setAttribute("aria-pressed", String(CURRENT_LANG === "ar"));
-  };
-  btn.addEventListener("click", () => {
-    CURRENT_LANG = CURRENT_LANG === "en" ? "ar" : "en";
-    try { localStorage.setItem("scrollers-lang", CURRENT_LANG); } catch (e) {}
-    applyLang();
-    sync();
-    refreshDynamic();
-    if (typeof window.qRerender === "function") window.qRerender();
-  });
-  sync();
+  if (btn) btn.addEventListener("click", toggleLang);
   applyLang();
+}
+
+/* ── desktop showcase panel ───────────────────────────── */
+function showcaseVisible() { return window.innerWidth >= 1080; }
+
+function buildShowcase() {
+  const host = $("#sh-screens");
+  if (host && !host.children.length) {
+    host.innerHTML = SCREENS.map((name, i) =>
+      `<button type="button" class="sh-screen-btn" role="tab" data-screen="${name}" aria-selected="false">
+        <i data-lucide="${SCREEN_ICON[name]}"></i><span class="sh-screen-name">${t(name)}</span><span class="sh-kbd" dir="ltr">${i + 1}</span>
+      </button>`).join("");
+  }
+  syncShowcase();
+}
+
+function syncShowcase() {
+  const host = $("#sh-screens");
+  if (!host) return;
+  $$(".sh-screen-btn", host).forEach((b) => {
+    const name = b.dataset.screen;
+    const label = b.querySelector(".sh-screen-name");
+    if (label) label.textContent = t(name);
+    const active = $(`#screen-${name}`)?.classList.contains("is-active");
+    b.classList.toggle("is-active", !!active);
+    b.setAttribute("aria-selected", String(!!active));
+  });
+  $$("[data-sh-theme]").forEach((b) => {
+    const on = b.dataset.shTheme === document.documentElement.dataset.theme;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  $$("[data-sh-lang]").forEach((b) => {
+    const on = b.dataset.shLang === CURRENT_LANG;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  const replay = $("#sh-replay");
+  if (replay) replay.disabled = document.body.classList.contains("flow-open");
+}
+
+let resetArmed = false;
+let resetTimer = null;
+
+function initShowcase() {
+  const panel = $("#showcase");
+  if (!panel) return;
+  buildShowcase();
+  document.body.classList.toggle("has-showcase", showcaseVisible());
+  window.addEventListener("resize", () => document.body.classList.toggle("has-showcase", showcaseVisible()));
+
+  const host = $("#sh-screens");
+  if (host) host.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-screen]");
+    if (!b) return;
+    if (document.body.classList.contains("flow-open") && typeof window.qExit === "function") window.qExit(true);
+    goScreen(b.dataset.screen);
+  });
+
+  $$("[data-sh-theme]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.shTheme)));
+  $$("[data-sh-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.shLang)));
+  $$("[data-m-theme]").forEach((b) => b.addEventListener("click", toggleTheme));
+  $$("[data-m-lang]").forEach((b) => b.addEventListener("click", toggleLang));
+
+  const replay = $("#sh-replay");
+  if (replay) replay.addEventListener("click", () => {
+    closeSheet();
+    if (typeof window.qStart === "function") window.qStart();
+  });
+
+  const reset = $("#sh-reset");
+  if (reset) reset.addEventListener("click", () => {
+    const span = reset.querySelector("span");
+    if (!resetArmed) {
+      resetArmed = true;
+      reset.classList.add("is-arming");
+      if (span) span.textContent = t("shResetConfirm");
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        resetArmed = false;
+        reset.classList.remove("is-arming");
+        if (span) span.textContent = t("shReset");
+      }, 3200);
+      return;
+    }
+    clearTimeout(resetTimer);
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.indexOf("scrollers-") === 0)
+        .forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+    location.reload();
+  });
+
+  document.addEventListener("keydown", onGlobalKey);
+}
+
+function onGlobalKey(e) {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = ((e.target && e.target.tagName) || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || (e.target && e.target.isContentEditable)) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") { closeSheet(); return; }
+  if (k === "t") { toggleTheme(); return; }
+  if (k === "l") { toggleLang(); return; }
+  if (k === "q") { closeSheet(); if (typeof window.qStart === "function") window.qStart(); return; }
+  if (k >= "1" && k <= "5") {
+    if (document.body.classList.contains("flow-open") || isSheetOpen()) return;
+    goScreen(SCREENS[Number(k) - 1]);
+  }
 }
 
 /* ── fit the device to any window, no page scroll ─────── */
@@ -1147,17 +1628,275 @@ function fitDevice() {
   if (!stage || !dev) return;
   dev.style.transform = "none";
   if (window.innerWidth <= 520) return;
+  const cs = getComputedStyle(stage);
+  const availW = stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  const availH = stage.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   const w = dev.offsetWidth;
   const h = dev.offsetHeight;
-  const s = Math.min((stage.clientHeight - 20) / h, (stage.clientWidth - 20) / w, 1);
+  const s = Math.min((availH - 24) / h, (availW - 24) / w, 1);
   dev.style.transform = `scale(${s})`;
+}
+
+/* ── bottom sheets ────────────────────────────────────── */
+const DIFFICULTIES = [
+  { id: "Gentle", key: "diffGentle", descKey: "diffGentleDesc", icon: "feather" },
+  { id: "Steady", key: "diffSteady", descKey: "diffSteadyDesc", icon: "target" },
+  { id: "Adaptive", key: "diffAdaptive", descKey: "diffAdaptiveDesc", icon: "sparkles" },
+  { id: "Challenging", key: "diffChallenging", descKey: "diffChallengingDesc", icon: "flame" },
+];
+
+const DIM_INFO = {
+  Timing: { desc: "dimTimingDesc", tip: "dimTimingTip" },
+  Frequency: { desc: "dimFrequencyDesc", tip: "dimFrequencyTip" },
+  Interference: { desc: "dimInterferenceDesc", tip: "dimInterferenceTip" },
+  Intensity: { desc: "dimIntensityDesc", tip: "dimIntensityTip" },
+  Content: { desc: "dimContentDesc", tip: "dimContentTip" },
+};
+
+let sheetLastFocus = null;
+let sheetCloseTimer = null;
+
+function isSheetOpen() {
+  const s = $("#sheet");
+  return !!s && !s.hidden && s.classList.contains("is-open");
+}
+
+function openSheet(opts) {
+  const sheet = $("#sheet");
+  const scrim = $("#sheet-scrim");
+  if (!sheet || !scrim) return;
+  clearTimeout(sheetCloseTimer);
+  if (!isSheetOpen()) sheetLastFocus = document.activeElement;
+  const eyebrow = $("#sheet-eyebrow");
+  eyebrow.textContent = opts.eyebrow || "";
+  eyebrow.hidden = !opts.eyebrow;
+  $("#sheet-title").textContent = opts.title || "";
+  $("#sheet-body").innerHTML = opts.html || "";
+  if (window.lucide) lucide.createIcons();
+  sheet.hidden = false;
+  scrim.hidden = false;
+  void sheet.offsetWidth;
+  sheet.classList.add("is-open");
+  scrim.classList.add("is-open");
+  document.body.classList.add("sheet-open");
+  sheet.dataset.kind = opts.kind || "";
+  const target = sheet.querySelector("[aria-selected='true']") || $("#sheet-close");
+  if (target) target.focus({ preventScroll: true });
+}
+
+function closeSheet() {
+  const sheet = $("#sheet");
+  const scrim = $("#sheet-scrim");
+  if (!sheet || sheet.hidden) return;
+  sheet.classList.remove("is-open");
+  scrim.classList.remove("is-open");
+  document.body.classList.remove("sheet-open");
+  clearTimeout(sheetCloseTimer);
+  sheetCloseTimer = setTimeout(() => {
+    sheet.hidden = true;
+    scrim.hidden = true;
+    $("#sheet-body").innerHTML = "";
+  }, 240);
+  if (sheetLastFocus && document.contains(sheetLastFocus)) {
+    try { sheetLastFocus.focus({ preventScroll: true }); } catch (e) {}
+  }
+  sheetLastFocus = null;
+}
+
+function openScoreSheet() {
+  const grades = [
+    { g: "G1", cls: "g1", name: t("gradeG1"), range: "0–24" },
+    { g: "G2", cls: "g2", name: t("gradeG2"), range: "25–49" },
+    { g: "G3", cls: "g3", name: t("gradeG3"), range: "50–74" },
+    { g: "G4", cls: "g4", name: t("gradeG4"), range: "75–100" },
+  ];
+  const dims = [...DIMS].sort((a, b) => b.value - a.value).map((d) => `
+    <div class="sh-dim">
+      <span class="sh-dim-name">${dimLabel(d.name)}</span>
+      <span class="sh-dim-track"><span class="${d.cls}" style="width:${d.value}%"></span></span>
+      <span class="sh-dim-val">${d.value}</span>
+    </div>`).join("");
+  const html = `
+    <p class="sheet-lead">${t("scoreSheetIntro")}</p>
+    <div class="grade-scale" role="list">
+      ${grades.map((x) => `<div class="grade ${x.cls}${x.cls === "g3" ? " is-on" : ""}" role="listitem">
+        <span class="grade-id">${x.g}</span>
+        <span class="grade-name">${x.name}</span>
+        <span class="grade-range" dir="ltr">${x.range}</span>
+        ${x.cls === "g3" ? `<span class="grade-you">${t("gradeYou")}</span>` : ""}
+      </div>`).join("")}
+    </div>
+    <p class="sheet-sub">${t("scoreSheetDims")}</p>
+    <div class="sh-dims">${dims}</div>
+    <p class="sheet-foot"><i data-lucide="shield-check"></i><span>${t("scoreSheetNote")}</span></p>`;
+  openSheet({ eyebrow: t("scoreSheetEyebrow"), title: t("scoreSheetTitle"), html, kind: "score" });
+}
+
+function openDimSheet(name) {
+  const d = DIMS.find((x) => x.name === name);
+  const info = DIM_INFO[name];
+  if (!d || !info) return;
+  const label = dimLabel(d.name);
+  const html = `
+    <div class="dim-hero">
+      <div class="dim-hero-top"><span>${label}</span><strong>${d.value}<small>/100</small></strong></div>
+      <div class="dim-hero-track"><span class="${d.cls}" style="width:${d.value}%"></span></div>
+    </div>
+    <p class="sheet-lead">${t(info.desc)}</p>
+    <div class="sheet-tip">
+      <i data-lucide="lightbulb"></i>
+      <div><p class="sheet-sub">${t("dimSheetMoves")}</p><p class="sheet-tip-text">${t(info.tip)}</p></div>
+    </div>`;
+  openSheet({ eyebrow: t("whyScore"), title: label, html, kind: "dim" });
+}
+
+function openDifficultySheet() {
+  const html = `<p class="sheet-lead">${t("difficultyIntro")}</p>
+    <div class="opt-list" role="listbox" aria-label="${t("difficultySheetTitle")}">
+      ${DIFFICULTIES.map((d) => {
+        const on = PREF.difficulty === d.id;
+        return `<button type="button" class="opt-row${on ? " is-on" : ""}" role="option" aria-selected="${on}" data-pick-diff="${d.id}">
+          <span class="opt-ico"><i data-lucide="${d.icon}"></i></span>
+          <span class="opt-copy"><span class="opt-name">${t(d.key)}</span><span class="opt-desc">${t(d.descKey)}</span></span>
+          <span class="opt-check"><i data-lucide="check"></i></span>
+        </button>`;
+      }).join("")}
+    </div>`;
+  openSheet({ eyebrow: t("goalsReminders"), title: t("difficultySheetTitle"), html, kind: "difficulty" });
+}
+
+function openCheckinSheet() {
+  const html = `<p class="sheet-lead">${t("checkinIntro")}</p>
+    <div class="opt-list" role="listbox" aria-label="${t("checkinSheetTitle")}">
+      ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const on = PREF.checkin === i;
+        return `<button type="button" class="opt-row opt-row-plain${on ? " is-on" : ""}" role="option" aria-selected="${on}" data-pick-day="${i}">
+          <span class="opt-copy"><span class="opt-name">${t("day" + i)}</span></span>
+          <span class="opt-check"><i data-lucide="check"></i></span>
+        </button>`;
+      }).join("")}
+    </div>`;
+  openSheet({ eyebrow: t("goalsReminders"), title: t("checkinSheetTitle"), html, kind: "checkin" });
+}
+
+function openSheetByName(name) {
+  if (name === "score") openScoreSheet();
+  else if (name === "difficulty") openDifficultySheet();
+  else if (name === "checkin") openCheckinSheet();
+}
+
+function diffKey(id) {
+  const d = DIFFICULTIES.find((x) => x.id === id);
+  return d ? d.key : "diffAdaptive";
+}
+function syncDifficultyRow() {
+  const el = $("#row-difficulty-val");
+  if (el) el.textContent = t(diffKey(PREF.difficulty));
+}
+function syncCheckinRow() {
+  const el = $("#row-checkin-val");
+  if (el) el.textContent = t("day" + PREF.checkin);
+}
+function syncMood() {
+  $$("#mood-scale button").forEach((b) => {
+    const on = Number(b.dataset.mood) === PREF.mood;
+    b.classList.toggle("is-picked", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+
+/* ── export (real JSON download) ──────────────────────── */
+function buildExport() {
+  const st = getQState();
+  return {
+    app: "Scrollers (demo)",
+    exportedAt: new Date().toISOString(),
+    profile: {
+      name: "Morse",
+      persona: st && st.persona ? st.persona.name : "Night-Time Browser",
+      matchPct: st && st.persona ? Math.min(50 + st.persona.score * 9, 97) : 78,
+    },
+    score: { value: 62, grade: "G3", label: t("scoreTag") },
+    dimensions: DIMS.map((d) => ({ name: d.name, value: d.value })),
+    trend: { actual: TREND, forecast: FORECAST },
+    apps: {
+      today: APPS.today.rows.map((r) => ({ name: r.name, minutes: r.min, category: r.cat, unlocks: r.unlocks, nightPct: r.night })),
+      weekTotalMinutes: APPS.week.total,
+      monthTotalMinutes: APPS.month.total,
+    },
+    goals: (ACTIVE_GOALS || GOALS).map((g) => ({ id: g.id, title: goalTitle(g), done: !!g.done })),
+    recommendations: RECS.map((r) => ({ id: r.id, title: t(r.titleKey), status: PREF.recs[r.id] || "new" })),
+    preferences: {
+      theme: document.documentElement.dataset.theme,
+      language: CURRENT_LANG,
+      difficulty: PREF.difficulty,
+      checkinDay: t("day" + PREF.checkin),
+      mood: PREF.mood || null,
+      toggles: PREF.toggles,
+    },
+    questionnaire: st ? { persona: st.persona, answers: st.answers } : null,
+  };
+}
+
+function exportData() {
+  try {
+    const blob = new Blob([JSON.stringify(buildExport(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "scrollers-export-morse.json";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) {}
+  toast(t("exportDone"));
+}
+
+function initSheets() {
+  const scrim = $("#sheet-scrim");
+  const closeBtn = $("#sheet-close");
+  if (scrim) scrim.addEventListener("click", closeSheet);
+  if (closeBtn) closeBtn.addEventListener("click", closeSheet);
+
+  const body = $("#sheet-body");
+  if (body) body.addEventListener("click", (e) => {
+    const diff = e.target.closest("[data-pick-diff]");
+    if (diff) {
+      PREF.difficulty = diff.dataset.pickDiff;
+      savePrefs();
+      syncDifficultyRow();
+      closeSheet();
+      toast(`${t("difficultySet")}${t(diffKey(PREF.difficulty))}.`);
+      return;
+    }
+    const day = e.target.closest("[data-pick-day]");
+    if (day) {
+      PREF.checkin = Number(day.dataset.pickDay);
+      savePrefs();
+      syncCheckinRow();
+      closeSheet();
+      toast(`${t("checkinSet")}${t("day" + PREF.checkin)}.`);
+    }
+  });
+
+  $$("[data-sheet]").forEach((n) => n.addEventListener("click", () => openSheetByName(n.dataset.sheet)));
+  $$('[data-action="export"]').forEach((n) => n.addEventListener("click", exportData));
+  $$('[data-action="retake"]').forEach((n) => n.addEventListener("click", () => {
+    closeSheet();
+    if (typeof window.qStart === "function") window.qStart();
+  }));
 }
 
 /* ── init ─────────────────────────────────────────────── */
 function init() {
   lucide.createIcons();
+  loadPrefs();
   initTheme();
   initLang();
+  initShowcase();
+  initSheets();
 
   renderSpark();
   renderDims();
@@ -1172,6 +1911,9 @@ function init() {
   renderAchievements();
   renderPersonas();
   renderToggles();
+  syncDifficultyRow();
+  syncCheckinRow();
+  syncMood();
 
   /* ── personalise from questionnaire answers (if any exist yet) ── */
   applyPersonalization();
@@ -1207,6 +1949,21 @@ function init() {
     });
   });
 
+  const applist = $("#applist");
+  if (applist) applist.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-sort]");
+    if (!btn) return;
+    PREF.appsSort = btn.dataset.sort === "night" ? "night" : "time";
+    savePrefs();
+    renderApps(activePeriod());
+  });
+
+  const dims = $("#dims");
+  if (dims) dims.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-dim]");
+    if (btn) openDimSheet(btn.dataset.dim);
+  });
+
   $("#goals").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-goal]");
     if (!btn) return;
@@ -1214,6 +1971,8 @@ function init() {
     const goal = goals.find((g) => g.id === btn.dataset.goal);
     if (!goal) return;
     goal.done = !goal.done;
+    PREF.goals[goal.id] = goal.done;
+    savePrefs();
     btn.classList.toggle("is-done", goal.done);
     btn.setAttribute("aria-pressed", String(goal.done));
     syncPlan();
@@ -1224,24 +1983,60 @@ function init() {
     const btn = e.target.closest("[data-act]");
     if (!btn) return;
     const card = btn.closest(".rec");
-    const title = $(".rec-title", card).textContent;
-    if (btn.dataset.act === "accept") {
-      card.classList.add("is-accepted");
-      btn.textContent = t("addedToPlan");
-      toast(`"${title}" ${t("addedToPlan")}`);
-    } else if (btn.dataset.act === "snooze") {
-      card.classList.add("is-gone");
-      toast(`"${title}" ${t("snoozedToNext")}`);
+    if (!card) return;
+    const rid = card.dataset.rec;
+    const rec = RECS.find((r) => r.id === rid);
+    if (!rec) return;
+    const act = btn.dataset.act;
+    const title = t(rec.titleKey);
+
+    if (act === "undo") {
+      delete PREF.recs[rid];
+      savePrefs();
+      removeRecGoal(rid);
+      renderRecs();
+      renderGoals(ACTIVE_GOALS || GOALS);
+      toast(t("restoredRec"));
+      return;
+    }
+
+    if (act === "accept") {
+      PREF.recs[rid] = "accepted";
+      savePrefs();
+      addRecGoal(rec);
+      renderRecs();
+      renderGoals(ACTIVE_GOALS || GOALS);
+      toast(`"${title}" ${t("addedToPlan")}`, t("undo"), () => undoRec(rid));
+    } else if (act === "snooze") {
+      PREF.recs[rid] = "snoozed";
+      savePrefs();
+      renderRecs();
+      toast(`"${title}" ${t("snoozedToNext")}`, t("undo"), () => undoRec(rid));
     } else {
-      card.classList.add("is-gone");
-      toast(t("dismissed"));
+      PREF.recs[rid] = "dismissed";
+      savePrefs();
+      renderRecs();
+      toast(t("dismissed"), t("undo"), () => undoRec(rid));
     }
   });
+
+  function undoRec(rid) {
+    delete PREF.recs[rid];
+    savePrefs();
+    removeRecGoal(rid);
+    renderRecs();
+    renderGoals(ACTIVE_GOALS || GOALS);
+    toast(t("restoredRec"));
+  }
 
   $("#toggles").addEventListener("click", (e) => {
     const sw = e.target.closest(".switch");
     if (!sw) return;
+    const row = sw.closest(".row");
+    const key = row ? row.dataset.toggle : "";
     const on = sw.getAttribute("aria-checked") === "true";
+    if (key) PREF.toggles[key] = !on;
+    savePrefs();
     sw.setAttribute("aria-checked", String(!on));
     toast(`${sw.getAttribute("aria-label")} ${t(!on ? "turnedOn" : "turnedOff")}`);
   });
@@ -1251,7 +2046,9 @@ function init() {
   $("#mood-scale").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-mood]");
     if (!btn) return;
-    $$("#mood-scale button").forEach((b) => b.classList.toggle("is-picked", b === btn));
+    PREF.mood = Number(btn.dataset.mood);
+    savePrefs();
+    syncMood();
     toast(t("moodSaved"));
   });
 }

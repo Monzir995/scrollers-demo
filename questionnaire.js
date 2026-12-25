@@ -529,6 +529,16 @@ const ANSWERS = {};
 let Q_INDEX = 0;
 let Q_WIRED = false;
 
+/* Restore saved answers from a previous visit (local device only) */
+try {
+  const savedAns = JSON.parse(localStorage.getItem("scrollers-q-answers") || "null");
+  if (savedAns && typeof savedAns === "object") Object.assign(ANSWERS, savedAns);
+} catch (e) {}
+
+function qPersistAnswers() {
+  try { localStorage.setItem("scrollers-q-answers", JSON.stringify(ANSWERS)); } catch (e) {}
+}
+
 function qLang() {
   return typeof CURRENT_LANG !== "undefined" && CURRENT_LANG === "ar" ? "ar" : "en";
 }
@@ -711,9 +721,9 @@ function qRender(idx) {
         '<h1 class="q-intro-title">Scrollers</h1>' +
         '<p class="q-sub">' + escHtml(ql("introSub")) + '</p>' +
         '<div class="q-intro-cards">' +
-          '<div class="q-intro-card"><span class="q-ic-num">1</span><div><strong>' + escHtml(ql("card1t")) + '</strong><span>' + escHtml(ql("card1s")) + '</span></div></div>' +
-          '<div class="q-intro-card"><span class="q-ic-num">2</span><div><strong>' + escHtml(ql("card2t")) + '</strong><span>' + escHtml(ql("card2s")) + '</span></div></div>' +
-          '<div class="q-intro-card"><span class="q-ic-num">3</span><div><strong>' + escHtml(ql("card3t")) + '</strong><span>' + escHtml(ql("card3s")) + '</span></div></div>' +
+          '<div class="q-intro-card"><div class="q-ic"><i data-lucide="clipboard-list"></i></div><div><strong>' + escHtml(ql("card1t")) + '</strong><span>' + escHtml(ql("card1s")) + '</span></div></div>' +
+          '<div class="q-intro-card"><div class="q-ic"><i data-lucide="moon-star"></i></div><div><strong>' + escHtml(ql("card2t")) + '</strong><span>' + escHtml(ql("card2s")) + '</span></div></div>' +
+          '<div class="q-intro-card"><div class="q-ic"><i data-lucide="list-checks"></i></div><div><strong>' + escHtml(ql("card3t")) + '</strong><span>' + escHtml(ql("card3s")) + '</span></div></div>' +
         '</div>' +
         '<p class="q-consent">' + escHtml(ql("consent")) + '</p>' +
         '<div class="q-intro-actions">' +
@@ -773,7 +783,10 @@ function qRender(idx) {
       '<div class="q-step">' +
         '<div class="q-top">' +
           '<span class="q-sec">' + escHtml(qt(step.section || "")) + '</span>' +
-          '<span class="q-prog-txt" dir="ltr">' + qNum + ' / ' + qTotal + '</span>' +
+          '<div class="q-top-side">' +
+            '<span class="q-prog-txt" dir="ltr">' + qNum + ' / ' + qTotal + '</span>' +
+            '<button type="button" class="q-close" data-qexit aria-label="' + escHtml(ql("skip")) + '"><i data-lucide="x"></i></button>' +
+          '</div>' +
         '</div>' +
         '<div class="q-bar"><span style="width:' + pct + '%"></span></div>' +
         '<h2 class="q-title">' + escHtml(qt(step.title)) + '</h2>' +
@@ -784,6 +797,7 @@ function qRender(idx) {
   }
 
   root.innerHTML = html;
+  if (window.lucide) lucide.createIcons();
   qScrollTop();
 }
 
@@ -817,7 +831,7 @@ function qRenderSummary() {
   if (!root) return;
   root.innerHTML =
     '<div class="q-step q-summary">' +
-      '<div class="q-top"><span class="q-sec">' + escHtml(ql("summary")) + '</span><span class="q-prog-txt">' + escHtml(ql("answered")(answered, steps.length)) + '</span></div>' +
+      '<div class="q-top"><span class="q-sec">' + escHtml(ql("summary")) + '</span><div class="q-top-side"><span class="q-prog-txt">' + escHtml(ql("answered")(answered, steps.length)) + '</span><button type="button" class="q-close" data-qexit aria-label="' + escHtml(ql("skip")) + '"><i data-lucide="x"></i></button></div></div>' +
       '<div class="q-bar"><span style="width:100%"></span></div>' +
       '<h2 class="q-title">' + escHtml(ql("profileReady")) + '</h2>' +
       '<div class="q-persona">' +
@@ -831,6 +845,7 @@ function qRenderSummary() {
         '<button type="button" class="btn primary" data-qfinish>' + escHtml(ql("startApp")) + '</button>' +
       '</div>' +
     '</div>';
+  if (window.lucide) lucide.createIcons();
 }
 
 function qWire() {
@@ -877,17 +892,21 @@ function qWire() {
       return;
     }
 
+    if (e.target.closest("[data-qexit]")) { qExit(true); return; }
     if (e.target.closest("[data-qnext]")) { qAdvance(); return; }
     if (e.target.closest("[data-qback]")) { qBack(); return; }
     if (e.target.closest("[data-qfinish]")) { qExit(); return; }
   });
 }
 
-function qExit() {
+function qExit(silent) {
   document.body.classList.remove("flow-open");
+  try { localStorage.setItem("scrollers-onboarded", "1"); } catch (e) {}
+  qPersistAnswers();
+  if (typeof qPublish === "function") qPublish();
   if (Object.keys(ANSWERS).length && typeof applyPersonalization === "function") applyPersonalization();
   if (typeof goScreen === "function") goScreen("dashboard");
-  qToast(typeof t === "function" ? t("qComplete") : "Questionnaire complete. Showing demo dashboard.");
+  if (!silent) qToast(typeof t === "function" ? t("qComplete") : "Questionnaire complete. Showing demo dashboard.");
 }
 
 /* re-render the current step after a language switch */
@@ -915,6 +934,7 @@ function qSnapshot() {
 function qPublish() {
   try {
     window.__scrollers = qSnapshot();
+    qPersistAnswers();
   } catch (e) {}
 }
 
@@ -939,6 +959,18 @@ function qStart() {
   qWire();
 }
 
+window.qStart = qStart;
+window.qExit = qExit;
+
 document.addEventListener("DOMContentLoaded", function () {
+  try { if (Object.keys(ANSWERS).length) qPublish(); } catch (e) {}
+  let alreadyOnboarded = false;
+  try { alreadyOnboarded = localStorage.getItem("scrollers-onboarded") === "1"; } catch (e) {}
+  if (alreadyOnboarded) {
+    document.body.classList.remove("flow-open");
+    if (typeof applyPersonalization === "function") applyPersonalization();
+    if (typeof goScreen === "function") goScreen("dashboard");
+    return;
+  }
   if (document.querySelector("#q-root")) qStart();
 });

@@ -32,6 +32,68 @@
 </head>
 <body>
 
+<!-- ══════════ DESKTOP SHOWCASE PANEL (demo chrome, hidden on mobile) ══════════ -->
+<aside class="showcase" id="showcase" aria-label="Demo controls">
+  <header class="sh-head">
+    <div class="sh-brand">
+      <span class="sh-logo" aria-hidden="true"><i data-lucide="activity"></i></span>
+      <div>
+        <p class="sh-name">Scrollers</p>
+        <p class="sh-tag">Digital wellbeing · UI prototype</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="sh-block">
+    <p class="sh-label" data-t="shScreen">Screen</p>
+    <div class="sh-screens" id="sh-screens" role="tablist" aria-label="Switch screen"></div>
+  </section>
+
+  <section class="sh-block">
+    <p class="sh-label" data-t="shAppearance">Appearance</p>
+    <div class="sh-seg" role="group" aria-label="Colour theme">
+      <button type="button" class="sh-seg-btn" data-sh-theme="dark"><i data-lucide="moon"></i><span data-t="shDark">Dark</span></button>
+      <button type="button" class="sh-seg-btn" data-sh-theme="light"><i data-lucide="sun"></i><span data-t="shLight">Light</span></button>
+    </div>
+    <div class="sh-seg" role="group" aria-label="Language">
+      <button type="button" class="sh-seg-btn" data-sh-lang="en"><span>English</span></button>
+      <button type="button" class="sh-seg-btn" data-sh-lang="ar"><span>العربية</span></button>
+    </div>
+  </section>
+
+  <section class="sh-block">
+    <p class="sh-label" data-t="shOnboarding">Onboarding</p>
+    <div class="sh-actions">
+      <button type="button" class="sh-btn" id="sh-replay"><i data-lucide="rotate-ccw"></i><span data-t="shReplay">Replay questionnaire</span></button>
+      <button type="button" class="sh-btn" id="sh-reset"><i data-lucide="trash-2"></i><span data-t="shReset">Reset demo data</span></button>
+    </div>
+    <p class="sh-note" data-t="shNote">Answers and settings stay in this browser only.</p>
+  </section>
+
+  <section class="sh-block sh-block-last">
+    <p class="sh-label" data-t="shShortcuts">Shortcuts</p>
+    <ul class="sh-keys">
+      <li><kbd>1</kbd><span>–</span><kbd>5</kbd><span data-t="shKeyJump">Jump to screen</span></li>
+      <li><kbd>T</kbd><span data-t="shKeyTheme">Toggle theme</span></li>
+      <li><kbd>L</kbd><span data-t="shKeyLang">Toggle language</span></li>
+      <li><kbd>Q</kbd><span data-t="shKeyReplay">Replay questionnaire</span></li>
+    </ul>
+  </section>
+</aside>
+
+<!-- ══════════ MOBILE DEMO BAR (hidden on desktop) ══════════ -->
+<div class="mobilebar" aria-label="Demo controls">
+  <span class="mb-brand">
+    <span class="mb-logo" aria-hidden="true"><i data-lucide="activity"></i></span>
+    <span class="mb-name">Scrollers</span>
+    <span class="mb-tag">UI prototype</span>
+  </span>
+  <span class="mb-actions">
+    <button type="button" class="mb-btn" data-m-theme data-t-aria="themeAria" aria-label="Switch colour theme"><i data-lucide="sun" class="mb-sun"></i><i data-lucide="moon" class="mb-moon"></i></button>
+    <button type="button" class="mb-btn mb-lang" data-m-lang data-t-aria="langAria" aria-label="Switch language"><span class="mb-en">AR</span><span class="mb-ar">EN</span></button>
+  </span>
+</div>
+
 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch colour theme">
   <i data-lucide="sun" class="tt-sun"></i>
   <i data-lucide="moon" class="tt-moon"></i>
@@ -79,7 +141,7 @@
           <section class="hero">
             <div class="hero-top">
               <span class="eyebrow" data-t="riskHero">Digital wellbeing risk</span>
-              <button class="ghost" aria-label="How the score works" data-t-toast="toastScoreInfo">
+              <button class="ghost" type="button" aria-label="How the score works" data-sheet="score">
                 <i data-lucide="info"></i>
               </button>
             </div>
@@ -97,7 +159,7 @@
                 <span class="rc g1"></span><span class="rc g2"></span><span class="rc g3"></span><span class="rc g4"></span>
                 <span class="ruler-dot" style="left:62%"></span>
               </div>
-              <div class="ruler-labels"><span>G1</span><span>G2</span><span>G3</span><span>G4</span></div>
+              <div class="ruler-labels"><span>G1</span><span>G2</span><span class="is-on">G3</span><span>G4</span></div>
             </div>
 
             <p class="hero-note" data-t="heroNote">Night use drives it: 38% of your time lands after 22:00, and late unlocks rose 18%.</p>
@@ -248,7 +310,7 @@
           </section>
 
           <div class="chips" role="tablist" aria-label="Period">
-            <span class="eyebrow" style="margin-right:8px;color:var(--ink-3);font-size:9px;" data-t="period">Period</span>
+            <span class="eyebrow eyebrow-inline" data-t="period">Period</span>
             <button class="chip is-active" role="tab" aria-selected="true" data-period="today" data-t="today">Today</button>
             <button class="chip" role="tab" aria-selected="false" data-period="week" data-t="week7">7 days</button>
             <button class="chip" role="tab" aria-selected="false" data-period="month" data-t="month30">30 days</button>
@@ -346,17 +408,21 @@
           <section class="block">
             <div class="block-head"><h2 data-t="goalsReminders">Goals and reminders</h2></div>
             <div class="rows">
-              <button class="row" data-t-toast="toastDifficulty">
+              <button class="row" type="button" data-sheet="difficulty">
                 <span class="row-main"><i data-lucide="gauge"></i><span data-t="difficulty">Difficulty</span></span>
-                <span class="row-val"><span data-t="difficultyVal">Adaptive</span> <i data-lucide="chevron-right"></i></span>
+                <span class="row-val"><span id="row-difficulty-val" data-t="difficultyVal">Adaptive</span> <i data-lucide="chevron-right"></i></span>
               </button>
-              <button class="row" data-t-toast="toastCheckin">
+              <button class="row" type="button" data-sheet="checkin">
                 <span class="row-main"><i data-lucide="calendar-days"></i><span data-t="checkinDay">Check-in day</span></span>
-                <span class="row-val"><span data-t="checkinDayVal">Sunday</span> <i data-lucide="chevron-right"></i></span>
+                <span class="row-val"><span id="row-checkin-val" data-t="checkinDayVal">Sunday</span> <i data-lucide="chevron-right"></i></span>
               </button>
-              <button class="row" data-t-toast="toastExport">
+              <button class="row" type="button" data-action="export">
                 <span class="row-main"><i data-lucide="download"></i><span data-t="exportData">Export my data</span></span>
                 <span class="row-val"><span data-t="exportVal">JSON</span> <i data-lucide="chevron-right"></i></span>
+              </button>
+              <button class="row" type="button" data-action="retake">
+                <span class="row-main"><i data-lucide="rotate-ccw"></i><span data-t="retake">Retake questionnaire</span></span>
+                <span class="row-val"><span data-t="retakeVal">Open</span> <i data-lucide="chevron-right"></i></span>
               </button>
             </div>
           </section>
@@ -373,9 +439,22 @@
         <button class="tab is-active" role="tab" aria-selected="true" data-screen="dashboard"><i data-lucide="house"></i><span data-t="tabDashboard">Dashboard</span></button>
         <button class="tab" role="tab" aria-selected="false" data-screen="analytics"><i data-lucide="chart-line"></i><span data-t="tabAnalytics">Analytics</span></button>
         <button class="tab" role="tab" aria-selected="false" data-screen="apps"><i data-lucide="grid-2x2"></i><span data-t="tabApps">Apps</span></button>
-        <button class="tab" role="tab" aria-selected="false" data-screen="plan"><i data-lucide="list-checks"></i><span data-t="tabPlan">Plan</span></button>
+        <button class="tab" role="tab" aria-selected="false" data-screen="plan"><i data-lucide="list-checks"></i><span data-t="tabPlan">Plan</span><span class="tab-badge" id="tab-plan-badge" hidden></span></button>
         <button class="tab" role="tab" aria-selected="false" data-screen="profile"><i data-lucide="user-round"></i><span data-t="tabProfile">Profile</span></button>
       </nav>
+
+      <div class="sheet-scrim" id="sheet-scrim" hidden></div>
+      <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+        <div class="sheet-grab" aria-hidden="true"></div>
+        <header class="sheet-head">
+          <div class="sheet-head-copy">
+            <p class="eyebrow" id="sheet-eyebrow"></p>
+            <h2 class="sheet-title" id="sheet-title"></h2>
+          </div>
+          <button type="button" class="sheet-close" id="sheet-close" aria-label="Close"><i data-lucide="x"></i></button>
+        </header>
+        <div class="sheet-body" id="sheet-body"></div>
+      </section>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
       <div class="grabber" aria-hidden="true"></div>
